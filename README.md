@@ -5,7 +5,7 @@
 <h1 align="center">SakuBareng</h1>
 
 <p align="center">
-  <strong>Dompet digital &amp; pengelolaan uang saku keluarga dengan desain Flat Neubrutalist.</strong><br />
+  <strong>Dompet digital &amp; pengelolaan uang saku keluarga.</strong><br />
   Transparan, terkontrol, dan interaktif untuk dua peran sekaligus: <b>Orang Tua</b> dan <b>Anak / Mahasiswa</b>.
 </p>
 
