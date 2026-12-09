@@ -10,13 +10,13 @@ import {
   Landmark,
   Lock,
   LogOut,
+  PieChart,
   Plus,
   PlusCircle,
   QrCode,
   Receipt,
   Send,
   ShieldCheck,
-  Target,
   Upload,
   Wallet,
 } from 'lucide-react';
@@ -120,8 +120,6 @@ export const AnakScreens: React.FC = () => {
 
   if (screen === 'A1') {
     const dailyPct = Math.min(100, Math.round((child.spentToday / child.limits.daily) * 100));
-    const topGoal = childGoals[0];
-    const topGoalPct = topGoal ? Math.min(100, Math.round((topGoal.current / topGoal.target) * 100)) : 0;
 
     return (
       <div className="neo-screen">
@@ -159,8 +157,31 @@ export const AnakScreens: React.FC = () => {
         <div className="neo-scroll-body">
           {/* Hero Balance Card */}
           <NeoCard variant="lime" hero padding="16px">
-            <div style={{ fontSize: '11.5px', fontWeight: 800, letterSpacing: '0.03em', textTransform: 'uppercase' }}>
-              Saldo Uang Saku Kamu
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+              <div style={{ fontSize: '11.5px', fontWeight: 800, letterSpacing: '0.03em', textTransform: 'uppercase' }}>
+                Saldo Uang Saku Kamu
+              </div>
+              <button
+                type="button"
+                onClick={() => go('A15')}
+                className="neo-pressable neo-hit-44"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '2px',
+                  padding: '4px 10px',
+                  borderRadius: 'var(--r-pill)',
+                  border: '2px solid #000000',
+                  background: '#FFFFFF',
+                  fontSize: '11.5px',
+                  fontWeight: 800,
+                  whiteSpace: 'nowrap',
+                  flexShrink: 0,
+                }}
+              >
+                <span>Metode Bayar</span>
+                <ChevronRight size={13} strokeWidth={2.75} />
+              </button>
             </div>
             <div
               className="tabular-nums truncate"
@@ -169,7 +190,7 @@ export const AnakScreens: React.FC = () => {
                 fontWeight: 900,
                 letterSpacing: '-0.03em',
                 lineHeight: 1.15,
-                margin: '4px 0 12px',
+                margin: '6px 0 12px',
               }}
             >
               {formatRp(child.saldo)}
@@ -195,13 +216,13 @@ export const AnakScreens: React.FC = () => {
             />
           </NeoCard>
 
-          {/* 4 Quick Actions (>=48x48dp circular touch targets) */}
+          {/* 4 Quick Actions (>=48x48dp circular touch targets, single Tabungan entry via BottomNav) */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '8px' }}>
             {[
-              { label: 'Transfer', bg: 'var(--neo-magenta)', icon: <Send size={20} strokeWidth={2.5} />, to: 'A7' as const },
               { label: 'Bayar QRIS', bg: 'var(--neo-mint)', icon: <QrCode size={20} strokeWidth={2.5} />, to: 'A5' as const },
-              { label: 'Tabungan', bg: 'var(--neo-violet)', icon: <Target size={20} strokeWidth={2.5} />, to: 'A9' as const },
+              { label: 'Transfer', bg: 'var(--neo-magenta)', icon: <Send size={20} strokeWidth={2.5} />, to: 'A7' as const },
               { label: 'Minta Uang', bg: 'var(--neo-yellow)', icon: <PlusCircle size={20} strokeWidth={2.5} />, to: 'A12' as const },
+              { label: 'Statistik', bg: 'var(--neo-violet)', icon: <PieChart size={20} strokeWidth={2.5} />, to: 'A14' as const },
             ].map((act) => (
               <button
                 key={act.label}
@@ -235,41 +256,6 @@ export const AnakScreens: React.FC = () => {
               </button>
             ))}
           </div>
-
-          {/* GoalCard with Overflow Protection & Click Chevron Affordance */}
-          {topGoal && (
-            <NeoCard
-              variant="surface"
-              onClick={() => {
-                setActiveGoalId(topGoal.id);
-                go('A10');
-              }}
-              padding="16px"
-              style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-                <strong
-                  className="truncate"
-                  title={topGoal.title}
-                  style={{ fontSize: '13.5px', fontWeight: 900, minWidth: 0, flex: 1 }}
-                >
-                  Tabungan: {topGoal.title}
-                </strong>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexShrink: 0 }}>
-                  <NeoSplitBadge left={`${topGoalPct}%`} right={topGoal.targetDate} color="violet" />
-                  <ChevronRight size={16} strokeWidth={2.75} />
-                </div>
-              </div>
-              <NeoProgressBar
-                value={topGoalPct}
-                label={`Progres tabungan ${topGoal.title} ${topGoalPct}%`}
-                fillColor="var(--neo-violet)"
-              />
-              <div className="tabular-nums" style={{ fontSize: '12px', fontWeight: 700, color: 'var(--neo-muted)' }}>
-                {formatRp(topGoal.current)} dari {formatRp(topGoal.target)}
-              </div>
-            </NeoCard>
-          )}
 
           {/* Multi-Range Spending Chart Card */}
           <NeoSpendingChartCard
