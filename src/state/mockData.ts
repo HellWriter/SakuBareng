@@ -18,6 +18,7 @@ export const INITIAL_FAMILY: FamilySettings = {
   parentBalance: 5_500_000,
   weeklyDigest: true,
   pinForApproval: true,
+  biometricApproval: true,
   approvalPin: '123456',
 };
 
@@ -66,6 +67,8 @@ export const INITIAL_CHILDREN: Record<ChildId, ChildProfile> = {
     },
     remindReceipt: true,
     remindLimitLow: true,
+    biometricEnabled: true,
+    pin: '123456',
   },
   nayla: {
     id: 'nayla',
@@ -88,6 +91,8 @@ export const INITIAL_CHILDREN: Record<ChildId, ChildProfile> = {
     },
     remindReceipt: true,
     remindLimitLow: true,
+    biometricEnabled: true,
+    pin: '123456',
   },
 };
 

@@ -1,5 +1,15 @@
-import React, { useEffect, useState } from 'react';
-import { Delete, KeyRound, Lock, LogOut, RotateCcw, Sparkles, X } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  Delete,
+  Fingerprint,
+  KeyRound,
+  Lock,
+  LogOut,
+  RotateCcw,
+  ShieldCheck,
+  Sparkles,
+  X,
+} from 'lucide-react';
 import { NeoBadge, NeoButton, NeoSplitBadge } from './components/neo';
 import { AuthScreens } from './screens/auth/AuthScreens';
 import { AnakScreens } from './screens/anak/AnakScreens';
@@ -82,22 +92,40 @@ const PrototypeShell: React.FC = () => {
     setSelectedChildId,
     requests,
     transactions,
-    pendingPinReqId,
-    setPendingPinReqId,
-    confirmApproveWithPin,
+    pendingAuth,
+    cancelPendingAuth,
+    completeBiometricAuth,
+    confirmPinAuth,
     receiptModalTxId,
     setReceiptModalTxId,
     logoutConfirmOpen,
     setLogoutConfirmOpen,
   } = useApp();
 
+  const [authMode, setAuthMode] = useState<'biometric' | 'pin'>('pin');
+  const [bioScanning, setBioScanning] = useState(false);
   const [pinInput, setPinInput] = useState('');
   const [pinError, setPinError] = useState<string | null>(null);
+  const bioTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
+    if (bioTimerRef.current) {
+      window.clearTimeout(bioTimerRef.current);
+      bioTimerRef.current = null;
+    }
     setPinInput('');
     setPinError(null);
-  }, [pendingPinReqId]);
+    setBioScanning(false);
+    if (pendingAuth) {
+      setAuthMode(pendingAuth.initialMode);
+    }
+    return () => {
+      if (bioTimerRef.current) {
+        window.clearTimeout(bioTimerRef.current);
+        bioTimerRef.current = null;
+      }
+    };
+  }, [pendingAuth]);
 
   const currentMeta =
     SCREEN_GROUPS.flatMap((g) => g.items).find((i) => i.id === screen) || {
@@ -106,16 +134,29 @@ const PrototypeShell: React.FC = () => {
     };
 
   const pendingCount = requests.filter((r) => r.status === 'Menunggu').length;
-  const pinReq = pendingPinReqId ? requests.find((r) => r.id === pendingPinReqId) || null : null;
   const receiptTx = receiptModalTxId
     ? transactions.find((t) => t.id === receiptModalTxId) || null
     : null;
 
+  const triggerBiometricScan = () => {
+    if (!pendingAuth || bioScanning) return;
+    setBioScanning(true);
+    bioTimerRef.current = window.setTimeout(() => {
+      bioTimerRef.current = null;
+      setBioScanning(false);
+      completeBiometricAuth();
+    }, 650);
+  };
+
   const submitPin = (candidate: string) => {
-    if (!pendingPinReqId) return;
-    const ok = confirmApproveWithPin(pendingPinReqId, candidate);
+    if (!pendingAuth) return;
+    const ok = confirmPinAuth(candidate);
     if (!ok) {
-      setPinError('PIN salah. Masukkan 6 digit PIN Orang Tua yang benar.');
+      setPinError(
+        pendingAuth.actorRole === 'ortu'
+          ? 'PIN salah. Masukkan 6 digit PIN Orang Tua yang benar.'
+          : 'PIN salah. Masukkan 6 digit PIN keamanan kamu yang benar.'
+      );
       setPinInput('');
     }
   };
@@ -303,44 +344,48 @@ const PrototypeShell: React.FC = () => {
 
           {renderScreen()}
 
-          {/* Modal 1: Parent 6-Digit Security PIN Verification */}
-          {pinReq && (
+          {/* Modal 1: Unified Biometric & 6-Digit PIN Transaction Verification */}
+          {pendingAuth && (
             <div
               className="neo-modal-backdrop"
               role="dialog"
               aria-modal="true"
-              aria-labelledby="pin-modal-title"
+              aria-labelledby="auth-modal-title"
             >
               <div className="neo-modal-card">
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
                     <span
                       style={{
                         width: '36px',
                         height: '36px',
                         borderRadius: '10px',
                         border: '2px solid #000',
-                        background: 'var(--neo-violet)',
+                        background: authMode === 'biometric' ? 'var(--neo-mint)' : 'var(--neo-violet)',
                         display: 'grid',
                         placeItems: 'center',
                         flexShrink: 0,
                       }}
                     >
-                      <Lock size={17} strokeWidth={2.75} />
+                      {authMode === 'biometric' ? (
+                        <Fingerprint size={18} strokeWidth={2.75} />
+                      ) : (
+                        <Lock size={17} strokeWidth={2.75} />
+                      )}
                     </span>
-                    <div>
-                      <strong id="pin-modal-title" style={{ fontSize: '15px', fontWeight: 900, display: 'block' }}>
-                        Masukkan PIN Orang Tua
+                    <div style={{ minWidth: 0 }}>
+                      <strong id="auth-modal-title" className="truncate" style={{ fontSize: '15px', fontWeight: 900, display: 'block' }}>
+                        {authMode === 'biometric' ? 'Verifikasi Biometrik' : 'Masukkan PIN Keamanan'}
                       </strong>
-                      <span style={{ fontSize: '11.5px', fontWeight: 600, color: 'var(--neo-muted)' }}>
-                        Konfirmasi pencairan dana keluarga
+                      <span className="truncate" style={{ fontSize: '11.5px', fontWeight: 600, color: 'var(--neo-muted)', display: 'block' }}>
+                        Konfirmasi transaksi {pendingAuth.actorLabel}
                       </span>
                     </div>
                   </div>
                   <button
                     type="button"
-                    aria-label="Tutup dialog PIN"
-                    onClick={() => setPendingPinReqId(null)}
+                    aria-label="Tutup dialog verifikasi"
+                    onClick={cancelPendingAuth}
                     className="neo-pressable"
                     style={{
                       width: '44px',
@@ -369,141 +414,231 @@ const PrototypeShell: React.FC = () => {
                     gap: '8px',
                   }}
                 >
-                  <span style={{ fontSize: '12px', fontWeight: 800 }}>
-                    Kirim ke {pinReq.childName}
+                  <span className="truncate" style={{ fontSize: '12px', fontWeight: 800, minWidth: 0 }}>
+                    {pendingAuth.summaryTitle}
                   </span>
-                  <strong className="tabular-nums" style={{ fontSize: '15px', fontWeight: 900 }}>
-                    {formatRp(pinReq.amount)}
+                  <strong className="tabular-nums" style={{ fontSize: '15px', fontWeight: 900, flexShrink: 0 }}>
+                    {formatRp(pendingAuth.amount)}
                   </strong>
                 </div>
 
-                {/* 6-Digit PIN Boxes */}
-                <div
-                  aria-label={`PIN terisi ${pinInput.length} dari 6 digit`}
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(6, 1fr)',
-                    gap: '8px',
-                  }}
-                >
-                  {Array.from({ length: 6 }).map((_, idx) => {
-                    const filled = idx < pinInput.length;
-                    return (
-                      <div
-                        key={idx}
-                        style={{
-                          height: '44px',
-                          borderRadius: '10px',
-                          border: '2px solid #000000',
-                          background: filled ? 'var(--neo-lime)' : '#FFFFFF',
-                          display: 'grid',
-                          placeItems: 'center',
-                          fontSize: '18px',
-                          fontWeight: 900,
-                        }}
-                      >
-                        {filled ? '●' : ''}
-                      </div>
-                    );
-                  })}
-                </div>
-
-                {pinError && (
-                  <div
-                    role="alert"
-                    style={{
-                      padding: '8px 12px',
-                      borderRadius: '10px',
-                      border: '2px solid #000000',
-                      background: '#FFE4D9',
-                      fontSize: '11.5px',
-                      fontWeight: 800,
-                    }}
-                  >
-                    {pinError}
-                  </div>
-                )}
-
-                {/* 3x4 Tactile Numeric Keypad (All Keys >= 44px) */}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' }}>
-                  {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((d) => (
+                {authMode === 'biometric' ? (
+                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px', paddingTop: '4px' }}>
                     <button
-                      key={d}
                       type="button"
-                      onClick={() => handlePinDigit(d)}
+                      onClick={triggerBiometricScan}
+                      disabled={bioScanning}
+                      aria-label="Pindai sidik jari atau Face ID"
                       className="neo-pressable"
                       style={{
-                        minHeight: '48px',
-                        borderRadius: '12px',
-                        border: '2px solid #000000',
-                        background: '#FFFFFF',
-                        fontSize: '16px',
-                        fontWeight: 900,
+                        width: '76px',
+                        height: '76px',
+                        borderRadius: '9999px',
+                        border: '2.5px solid #000000',
+                        background: bioScanning ? 'var(--neo-lime)' : 'var(--neo-mint)',
                         display: 'grid',
                         placeItems: 'center',
-                        textAlign: 'center',
+                        cursor: bioScanning ? 'wait' : 'pointer',
                       }}
                     >
-                      {d}
+                      {bioScanning ? (
+                        <ShieldCheck size={36} strokeWidth={2.5} />
+                      ) : (
+                        <Fingerprint size={36} strokeWidth={2.5} />
+                      )}
                     </button>
-                  ))}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setPinError(null);
-                      setPinInput('');
-                    }}
-                    className="neo-pressable"
-                    style={{
-                      minHeight: '48px',
-                      borderRadius: '12px',
-                      border: '2px solid #000000',
-                      background: 'var(--neo-grey)',
-                      fontSize: '12px',
-                      fontWeight: 800,
-                      display: 'grid',
-                      placeItems: 'center',
-                      textAlign: 'center',
-                    }}
-                  >
-                    Ulangi
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handlePinDigit('0')}
-                    className="neo-pressable"
-                    style={{
-                      minHeight: '48px',
-                      borderRadius: '12px',
-                      border: '2px solid #000000',
-                      background: '#FFFFFF',
-                      fontSize: '16px',
-                      fontWeight: 900,
-                      display: 'grid',
-                      placeItems: 'center',
-                      textAlign: 'center',
-                    }}
-                  >
-                    0
-                  </button>
-                  <button
-                    type="button"
-                    aria-label="Hapus satu digit"
-                    onClick={handlePinBackspace}
-                    className="neo-pressable"
-                    style={{
-                      minHeight: '48px',
-                      borderRadius: '12px',
-                      border: '2px solid #000000',
-                      background: 'var(--neo-grey)',
-                      display: 'grid',
-                      placeItems: 'center',
-                      textAlign: 'center',
-                    }}
-                  >
-                    <Delete size={18} strokeWidth={2.5} />
-                  </button>
-                </div>
+
+                    <div style={{ textAlign: 'center' }}>
+                      <strong style={{ display: 'block', fontSize: '13.5px', fontWeight: 900 }}>
+                        {bioScanning ? 'Memverifikasi biometrik...' : 'Sidik Jari / Face ID Siap'}
+                      </strong>
+                      <span style={{ fontSize: '11.5px', fontWeight: 600, color: 'var(--neo-muted)' }}>
+                        {bioScanning
+                          ? 'Mohon tunggu sebentar hingga otorisasi selesai'
+                          : 'Tekan sensor di atas atau tombol di bawah untuk menyetujui'}
+                      </span>
+                    </div>
+
+                    <NeoButton
+                      variant="primary"
+                      size="md"
+                      disabled={bioScanning}
+                      icon={<Fingerprint size={18} strokeWidth={2.5} />}
+                      onClick={triggerBiometricScan}
+                    >
+                      {bioScanning ? 'Memindai...' : 'Pindai Sidik Jari / Face ID'}
+                    </NeoButton>
+
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', width: '100%' }}>
+                      <NeoButton
+                        variant="secondary"
+                        size="sm"
+                        disabled={bioScanning}
+                        icon={<Lock size={15} strokeWidth={2.5} />}
+                        onClick={() => {
+                          setPinInput('');
+                          setPinError(null);
+                          setAuthMode('pin');
+                        }}
+                      >
+                        Gunakan PIN
+                      </NeoButton>
+                      <NeoButton
+                        variant="danger"
+                        size="sm"
+                        disabled={bioScanning}
+                        onClick={cancelPendingAuth}
+                      >
+                        Batal
+                      </NeoButton>
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    {/* 6-Digit PIN Boxes */}
+                    <div
+                      aria-label={`PIN terisi ${pinInput.length} dari 6 digit`}
+                      style={{
+                        display: 'grid',
+                        gridTemplateColumns: 'repeat(6, 1fr)',
+                        gap: '8px',
+                      }}
+                    >
+                      {Array.from({ length: 6 }).map((_, idx) => {
+                        const filled = idx < pinInput.length;
+                        return (
+                          <div
+                            key={idx}
+                            style={{
+                              height: '44px',
+                              borderRadius: '10px',
+                              border: '2px solid #000000',
+                              background: filled ? 'var(--neo-lime)' : '#FFFFFF',
+                              display: 'grid',
+                              placeItems: 'center',
+                              fontSize: '18px',
+                              fontWeight: 900,
+                            }}
+                          >
+                            {filled ? '●' : ''}
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {pinError && (
+                      <div
+                        role="alert"
+                        style={{
+                          padding: '8px 12px',
+                          borderRadius: '10px',
+                          border: '2px solid #000000',
+                          background: '#FFE4D9',
+                          fontSize: '11.5px',
+                          fontWeight: 800,
+                        }}
+                      >
+                        {pinError}
+                      </div>
+                    )}
+
+                    {/* 3x4 Tactile Numeric Keypad (All Keys >= 44px) */}
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' }}>
+                      {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((d) => (
+                        <button
+                          key={d}
+                          type="button"
+                          onClick={() => handlePinDigit(d)}
+                          className="neo-pressable"
+                          style={{
+                            minHeight: '48px',
+                            borderRadius: '12px',
+                            border: '2px solid #000000',
+                            background: '#FFFFFF',
+                            fontSize: '16px',
+                            fontWeight: 900,
+                            display: 'grid',
+                            placeItems: 'center',
+                            textAlign: 'center',
+                          }}
+                        >
+                          {d}
+                        </button>
+                      ))}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPinError(null);
+                          setPinInput('');
+                        }}
+                        className="neo-pressable"
+                        style={{
+                          minHeight: '48px',
+                          borderRadius: '12px',
+                          border: '2px solid #000000',
+                          background: 'var(--neo-grey)',
+                          fontSize: '12px',
+                          fontWeight: 800,
+                          display: 'grid',
+                          placeItems: 'center',
+                          textAlign: 'center',
+                        }}
+                      >
+                        Ulangi
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handlePinDigit('0')}
+                        className="neo-pressable"
+                        style={{
+                          minHeight: '48px',
+                          borderRadius: '12px',
+                          border: '2px solid #000000',
+                          background: '#FFFFFF',
+                          fontSize: '16px',
+                          fontWeight: 900,
+                          display: 'grid',
+                          placeItems: 'center',
+                          textAlign: 'center',
+                        }}
+                      >
+                        0
+                      </button>
+                      <button
+                        type="button"
+                        aria-label="Hapus satu digit"
+                        onClick={handlePinBackspace}
+                        className="neo-pressable"
+                        style={{
+                          minHeight: '48px',
+                          borderRadius: '12px',
+                          border: '2px solid #000000',
+                          background: 'var(--neo-grey)',
+                          display: 'grid',
+                          placeItems: 'center',
+                          textAlign: 'center',
+                        }}
+                      >
+                        <Delete size={18} strokeWidth={2.5} />
+                      </button>
+                    </div>
+
+                    {pendingAuth.initialMode === 'biometric' && (
+                      <NeoButton
+                        variant="mint"
+                        size="sm"
+                        icon={<Fingerprint size={16} strokeWidth={2.5} />}
+                        onClick={() => {
+                          setPinError(null);
+                          setPinInput('');
+                          setAuthMode('biometric');
+                        }}
+                      >
+                        Kembali ke Verifikasi Biometrik
+                      </NeoButton>
+                    )}
+                  </>
+                )}
               </div>
             </div>
           )}

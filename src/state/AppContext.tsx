@@ -10,6 +10,7 @@ import {
   ParentTopUpRecord,
   PaymentMethodItem,
   PaymentMethodType,
+  PendingAuthChallenge,
   RequestCategory,
   SavingsGoal,
   ScreenId,
@@ -53,8 +54,10 @@ interface AppContextValue {
   paymentMethods: PaymentMethodItem[];
   lastAction: LastActionSummary | null;
   // Modal states
-  pendingPinReqId: string | null;
-  setPendingPinReqId: (id: string | null) => void;
+  pendingAuth: PendingAuthChallenge | null;
+  cancelPendingAuth: () => void;
+  completeBiometricAuth: () => void;
+  confirmPinAuth: (pinInput: string) => boolean;
   receiptModalTxId: string | null;
   setReceiptModalTxId: (id: string | null) => void;
   logoutConfirmOpen: boolean;
@@ -100,7 +103,6 @@ interface AppContextValue {
     hasPhotoProof: boolean
   ) => boolean;
   requestApprove: (reqId: string) => void;
-  confirmApproveWithPin: (reqId: string, pinInput: string) => boolean;
   rejectRequest: (reqId: string, quickReason: string, customNote: string) => void;
   sendAllowance: (
     childId: ChildId,
@@ -125,9 +127,49 @@ interface AppContextValue {
   ) => boolean;
   removeParentPaymentMethod: (id: string) => void;
   updateLimits: (childId: ChildId, patch: Partial<ChildLimits>) => void;
-  toggleAnakSetting: (childId: ChildId, key: 'remindReceipt' | 'remindLimitLow') => void;
+  toggleAnakSetting: (
+    childId: ChildId,
+    key: 'remindReceipt' | 'remindLimitLow' | 'biometricEnabled'
+  ) => void;
   markTxNormal: (txId: string) => void;
   resetDemo: () => void;
+}
+
+const BIOMETRIC_STORAGE_KEY = 'sakubareng_biometric_prefs_v1';
+
+interface BiometricPrefs {
+  ortu: boolean;
+  raka: boolean;
+  nayla: boolean;
+}
+
+function loadBiometricPrefs(): BiometricPrefs {
+  const defaults: BiometricPrefs = {
+    ortu: INITIAL_FAMILY.biometricApproval,
+    raka: INITIAL_CHILDREN.raka.biometricEnabled,
+    nayla: INITIAL_CHILDREN.nayla.biometricEnabled,
+  };
+  try {
+    const raw = window.localStorage.getItem(BIOMETRIC_STORAGE_KEY);
+    if (!raw) return defaults;
+    const parsed = JSON.parse(raw) as Partial<BiometricPrefs>;
+    return {
+      ortu: typeof parsed.ortu === 'boolean' ? parsed.ortu : defaults.ortu,
+      raka: typeof parsed.raka === 'boolean' ? parsed.raka : defaults.raka,
+      nayla: typeof parsed.nayla === 'boolean' ? parsed.nayla : defaults.nayla,
+    };
+  } catch {
+    return defaults;
+  }
+}
+
+function saveBiometricPrefs(patch: Partial<BiometricPrefs>) {
+  try {
+    const current = loadBiometricPrefs();
+    window.localStorage.setItem(BIOMETRIC_STORAGE_KEY, JSON.stringify({ ...current, ...patch }));
+  } catch {
+    // Ignore storage unavailability
+  }
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -138,10 +180,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<number | null>(null);
 
-  const [family, setFamily] = useState<FamilySettings>(() => ({ ...INITIAL_FAMILY }));
-  const [childrenMap, setChildrenMap] = useState<Record<ChildId, ChildProfile>>(() =>
-    structuredClone(INITIAL_CHILDREN)
-  );
+  const [family, setFamily] = useState<FamilySettings>(() => {
+    const prefs = loadBiometricPrefs();
+    return { ...INITIAL_FAMILY, biometricApproval: prefs.ortu };
+  });
+  const [childrenMap, setChildrenMap] = useState<Record<ChildId, ChildProfile>>(() => {
+    const prefs = loadBiometricPrefs();
+    const cloned = structuredClone(INITIAL_CHILDREN);
+    cloned.raka.biometricEnabled = prefs.raka;
+    cloned.nayla.biometricEnabled = prefs.nayla;
+    return cloned;
+  });
   const [activeAnakId, setActiveAnakId] = useState<ChildId>('raka');
   const [selectedChildId, setSelectedChildId] = useState<ChildId>('raka');
   const [transactions, setTransactions] = useState<Transaction[]>(() =>
@@ -162,7 +211,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [lastAction, setLastAction] = useState<LastActionSummary | null>(null);
 
   // Modals
-  const [pendingPinReqId, setPendingPinReqId] = useState<string | null>(null);
+  const [pendingAuth, setPendingAuth] = useState<PendingAuthChallenge | null>(null);
+  const pendingAuthCallbackRef = useRef<(() => void) | null>(null);
   const [receiptModalTxId, setReceiptModalTxId] = useState<string | null>(null);
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState<boolean>(false);
   const [qrisTab, setQrisTab] = useState<'scan' | 'tampil'>('scan');
@@ -189,6 +239,68 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const updateFamily = (patch: Partial<FamilySettings>) => {
     setFamily((prev) => ({ ...prev, ...patch }));
+    if (typeof patch.biometricApproval === 'boolean') {
+      saveBiometricPrefs({ ortu: patch.biometricApproval });
+      showToast(
+        patch.biometricApproval
+          ? 'Verifikasi Biometrik Anda diaktifkan'
+          : 'Verifikasi Biometrik Anda dinonaktifkan'
+      );
+    }
+  };
+
+  const openAuthChallenge = (
+    actorRole: 'ortu' | 'anak',
+    summaryTitle: string,
+    amount: number,
+    onVerified: () => void,
+    initialModeOverride?: 'biometric' | 'pin'
+  ) => {
+    const child = childrenMap[activeAnakId];
+    const actorLabel = actorRole === 'ortu' ? family.parentName : child.name;
+    const expectedPin = actorRole === 'ortu' ? family.approvalPin : child.pin;
+    const initialMode =
+      initialModeOverride ??
+      (actorRole === 'ortu'
+        ? family.biometricApproval
+          ? 'biometric'
+          : 'pin'
+        : child.biometricEnabled
+          ? 'biometric'
+          : 'pin');
+
+    pendingAuthCallbackRef.current = onVerified;
+    setPendingAuth({
+      actorRole,
+      actorLabel,
+      summaryTitle,
+      amount,
+      initialMode,
+      expectedPin,
+    });
+  };
+
+  const cancelPendingAuth = () => {
+    pendingAuthCallbackRef.current = null;
+    setPendingAuth(null);
+  };
+
+  const completeBiometricAuth = () => {
+    const cb = pendingAuthCallbackRef.current;
+    pendingAuthCallbackRef.current = null;
+    setPendingAuth(null);
+    cb?.();
+  };
+
+  const confirmPinAuth = (pinInput: string): boolean => {
+    if (!pendingAuth || pinInput !== pendingAuth.expectedPin) {
+      return false;
+    }
+    const cb = pendingAuthCallbackRef.current;
+    pendingAuthCallbackRef.current = null;
+    setPendingAuth(null);
+    cb?.();
+    return true;
   };
 
   const hasLateMissingReceipt = (cid: ChildId = activeAnakId): boolean => {
@@ -229,62 +341,66 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       showToast(err);
       return false;
     }
-    const child = childrenMap[activeAnakId];
+    const targetAnakId = activeAnakId;
+    const child = childrenMap[targetAnakId];
     const remainingDaily = Math.max(0, child.limits.daily - child.spentToday);
     const newRemaining = remainingDaily - amount;
-    const txId = `tx-${Date.now()}`;
-    const receiptNo = `SB-2026-${Math.floor(1000 + Math.random() * 9000)}`;
 
-    setChildrenMap((prev) => {
-      const c = prev[activeAnakId];
-      const nextWeekly = [...c.weeklySpendingK];
-      nextWeekly[6] = nextWeekly[6] + Math.round(amount / 1000);
-      return {
-        ...prev,
-        [activeAnakId]: {
-          ...c,
-          saldo: c.saldo - amount,
-          spentToday: c.spentToday + amount,
-          spentMonth: c.spentMonth + amount,
-          weeklySpendingK: nextWeekly,
+    openAuthChallenge('anak', `Bayar QRIS • ${merchant}`, amount, () => {
+      const txId = `tx-${Date.now()}`;
+      const receiptNo = `SB-2026-${Math.floor(1000 + Math.random() * 9000)}`;
+
+      setChildrenMap((prev) => {
+        const c = prev[targetAnakId];
+        const nextWeekly = [...c.weeklySpendingK];
+        nextWeekly[6] = nextWeekly[6] + Math.round(amount / 1000);
+        return {
+          ...prev,
+          [targetAnakId]: {
+            ...c,
+            saldo: c.saldo - amount,
+            spentToday: c.spentToday + amount,
+            spentMonth: c.spentMonth + amount,
+            weeklySpendingK: nextWeekly,
+          },
+        };
+      });
+
+      setTransactions((prev) => [
+        {
+          id: txId,
+          childId: targetAnakId,
+          title: merchant,
+          subtitle: 'QRIS Statis • Baru saja',
+          amount: -amount,
+          category: 'Makan & Minum',
+          timeLabel: 'Hari ini, baru saja',
+          dateIso: TODAY_ISO,
+          dayGroup: 'Hari ini',
+          method: 'Pembayaran QRIS',
+          hasReceipt: true,
+          receiptNo,
+          merchantAddress: 'Jl. Ring Road Utara, Sleman',
+          receiptItems: [{ name: `Tagihan ${merchant}`, qty: 1, price: amount }],
         },
-      };
-    });
+        ...prev,
+      ]);
 
-    setTransactions((prev) => [
-      {
-        id: txId,
-        childId: activeAnakId,
-        title: merchant,
-        subtitle: 'QRIS Statis • Baru saja',
-        amount: -amount,
-        category: 'Makan & Minum',
-        timeLabel: 'Hari ini, baru saja',
-        dateIso: TODAY_ISO,
-        dayGroup: 'Hari ini',
-        method: 'Pembayaran QRIS',
-        hasReceipt: true,
-        receiptNo,
-        merchantAddress: 'Jl. Ring Road Utara, Sleman',
-        receiptItems: [{ name: `Tagihan ${merchant}`, qty: 1, price: amount }],
-      },
-      ...prev,
-    ]);
-
-    setLastAction({
-      title: 'Pembayaran Berhasil',
-      subtitle: 'Pembayaran QRIS selesai. Struk digital tersimpan otomatis di Riwayat kamu.',
-      rows: [
-        { label: 'Merchant', value: merchant },
-        { label: 'Nominal', value: formatRp(amount) },
-        { label: 'Sumber dana', value: 'Saldo Uang Saku' },
-        { label: 'Sisa limit hari ini', value: formatRp(newRemaining) },
-      ],
-      primaryBack: 'A1',
-      primaryLabel: 'Kembali ke Beranda',
-      secondaryGo: { label: 'Lihat Riwayat', screen: 'A2' },
+      setLastAction({
+        title: 'Pembayaran Berhasil',
+        subtitle: 'Pembayaran QRIS selesai. Struk digital tersimpan otomatis di Riwayat kamu.',
+        rows: [
+          { label: 'Merchant', value: merchant },
+          { label: 'Nominal', value: formatRp(amount) },
+          { label: 'Sumber dana', value: 'Saldo Uang Saku' },
+          { label: 'Sisa limit hari ini', value: formatRp(newRemaining) },
+        ],
+        primaryBack: 'A1',
+        primaryLabel: 'Kembali ke Beranda',
+        secondaryGo: { label: 'Lihat Riwayat', screen: 'A2' },
+      });
+      go('A6');
     });
-    go('A6');
     return true;
   };
 
@@ -294,64 +410,68 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       showToast(err);
       return false;
     }
-    const child = childrenMap[activeAnakId];
+    const targetAnakId = activeAnakId;
+    const child = childrenMap[targetAnakId];
     const remainingDaily = Math.max(0, child.limits.daily - child.spentToday);
     const newRemaining = remainingDaily - amount;
     const newSaldo = child.saldo - amount;
-    const txId = `tx-cpm-${Date.now()}`;
-    const receiptNo = `CPM-${Math.floor(100000 + Math.random() * 899999)}`;
 
-    setChildrenMap((prev) => {
-      const c = prev[activeAnakId];
-      const nextWeekly = [...c.weeklySpendingK];
-      nextWeekly[6] = nextWeekly[6] + Math.round(amount / 1000);
-      return {
-        ...prev,
-        [activeAnakId]: {
-          ...c,
-          saldo: newSaldo,
-          spentToday: c.spentToday + amount,
-          spentMonth: c.spentMonth + amount,
-          weeklySpendingK: nextWeekly,
+    openAuthChallenge('anak', `QRIS Tampil • ${merchant}`, amount, () => {
+      const txId = `tx-cpm-${Date.now()}`;
+      const receiptNo = `CPM-${Math.floor(100000 + Math.random() * 899999)}`;
+
+      setChildrenMap((prev) => {
+        const c = prev[targetAnakId];
+        const nextWeekly = [...c.weeklySpendingK];
+        nextWeekly[6] = nextWeekly[6] + Math.round(amount / 1000);
+        return {
+          ...prev,
+          [targetAnakId]: {
+            ...c,
+            saldo: newSaldo,
+            spentToday: c.spentToday + amount,
+            spentMonth: c.spentMonth + amount,
+            weeklySpendingK: nextWeekly,
+          },
+        };
+      });
+
+      setTransactions((prev) => [
+        {
+          id: txId,
+          childId: targetAnakId,
+          title: merchant,
+          subtitle: 'Scan Kasir • Baru saja',
+          amount: -amount,
+          category: 'Makan & Minum',
+          timeLabel: 'Hari ini, baru saja',
+          dateIso: TODAY_ISO,
+          dayGroup: 'Hari ini',
+          method: 'QRIS Tampil',
+          hasReceipt: true,
+          receiptNo,
+          merchantAddress: `${merchant} • QRIS Tampil`,
+          receiptItems: [{ name: `Belanja di ${merchant}`, qty: 1, price: amount }],
         },
-      };
-    });
+        ...prev,
+      ]);
 
-    setTransactions((prev) => [
-      {
-        id: txId,
-        childId: activeAnakId,
-        title: merchant,
-        subtitle: 'Scan Kasir • Baru saja',
-        amount: -amount,
-        category: 'Makan & Minum',
-        timeLabel: 'Hari ini, baru saja',
-        dateIso: TODAY_ISO,
-        dayGroup: 'Hari ini',
-        method: 'QRIS Tampil',
-        hasReceipt: true,
-        receiptNo,
-        merchantAddress: `${merchant} • QRIS Tampil`,
-        receiptItems: [{ name: `Belanja di ${merchant}`, qty: 1, price: amount }],
-      },
-      ...prev,
-    ]);
-
-    setLastAction({
-      title: 'Pembayaran Kasir Berhasil',
-      subtitle: `Kode QRIS Tampil berhasil dipindai kasir ${merchant}. Struk digital tersimpan otomatis.`,
-      rows: [
-        { label: 'Gerai / Merchant', value: merchant },
-        { label: 'Kode QRIS Tampil', value: cpmCode },
-        { label: 'Nominal', value: formatRp(amount) },
-        { label: 'Sisa limit hari ini', value: formatRp(newRemaining) },
-        { label: 'Sisa saldo kamu', value: formatRp(newSaldo) },
-      ],
-      primaryBack: 'A1',
-      primaryLabel: 'Kembali ke Beranda',
-      secondaryGo: { label: 'Lihat Riwayat', screen: 'A2' },
+      setLastAction({
+        title: 'Pembayaran Kasir Berhasil',
+        subtitle: `Kode QRIS Tampil berhasil dipindai kasir ${merchant}. Struk digital tersimpan otomatis.`,
+        rows: [
+          { label: 'Gerai / Merchant', value: merchant },
+          { label: 'Kode QRIS Tampil', value: cpmCode },
+          { label: 'Nominal', value: formatRp(amount) },
+          { label: 'Sisa limit hari ini', value: formatRp(newRemaining) },
+          { label: 'Sisa saldo kamu', value: formatRp(newSaldo) },
+        ],
+        primaryBack: 'A1',
+        primaryLabel: 'Kembali ke Beranda',
+        secondaryGo: { label: 'Lihat Riwayat', screen: 'A2' },
+      });
+      go('A6');
     });
-    go('A6');
     return true;
   };
 
@@ -371,70 +491,74 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       showToast(err);
       return false;
     }
-    const child = childrenMap[activeAnakId];
+    const targetAnakId = activeAnakId;
+    const child = childrenMap[targetAnakId];
     const remainingDaily = Math.max(0, child.limits.daily - child.spentToday);
     const newRemaining = remainingDaily - amount;
     const newSaldo = child.saldo - amount;
-    const txId = `tx-va-${Date.now()}`;
-    const receiptNo = `VA-${Math.floor(100000 + Math.random() * 899999)}`;
     const isEducation = serviceName.includes('Kampus') || serviceName.includes('Buku');
 
-    setChildrenMap((prev) => {
-      const c = prev[activeAnakId];
-      const nextWeekly = [...c.weeklySpendingK];
-      nextWeekly[6] = nextWeekly[6] + Math.round(amount / 1000);
-      return {
-        ...prev,
-        [activeAnakId]: {
-          ...c,
-          saldo: newSaldo,
-          spentToday: c.spentToday + amount,
-          spentMonth: c.spentMonth + amount,
-          weeklySpendingK: nextWeekly,
+    openAuthChallenge('anak', `Bayar VA • ${serviceName}`, amount, () => {
+      const txId = `tx-va-${Date.now()}`;
+      const receiptNo = `VA-${Math.floor(100000 + Math.random() * 899999)}`;
+
+      setChildrenMap((prev) => {
+        const c = prev[targetAnakId];
+        const nextWeekly = [...c.weeklySpendingK];
+        nextWeekly[6] = nextWeekly[6] + Math.round(amount / 1000);
+        return {
+          ...prev,
+          [targetAnakId]: {
+            ...c,
+            saldo: newSaldo,
+            spentToday: c.spentToday + amount,
+            spentMonth: c.spentMonth + amount,
+            weeklySpendingK: nextWeekly,
+          },
+        };
+      });
+
+      setTransactions((prev) => [
+        {
+          id: txId,
+          childId: targetAnakId,
+          title: `${serviceName} (${bankVa})`,
+          subtitle: `VA ${cleanVa}`,
+          amount: -amount,
+          category: isEducation ? 'Pendidikan' : 'Lainnya',
+          timeLabel: 'Hari ini, baru saja',
+          dateIso: TODAY_ISO,
+          dayGroup: 'Hari ini',
+          method: 'Virtual Account',
+          hasReceipt: true,
+          receiptNo,
+          merchantAddress: `${bankVa} • ${serviceName}`,
+          receiptItems: [
+            { name: `Tagihan ${serviceName}`, qty: 1, price: amount },
+            { name: 'Biaya Admin VA', qty: 1, price: 0 },
+          ],
         },
-      };
-    });
+        ...prev,
+      ]);
 
-    setTransactions((prev) => [
-      {
-        id: txId,
-        childId: activeAnakId,
-        title: `${serviceName} (${bankVa})`,
-        subtitle: `VA ${cleanVa}`,
-        amount: -amount,
-        category: isEducation ? 'Pendidikan' : 'Lainnya',
-        timeLabel: 'Hari ini, baru saja',
-        dateIso: TODAY_ISO,
-        dayGroup: 'Hari ini',
-        method: 'Virtual Account',
-        hasReceipt: true,
-        receiptNo,
-        merchantAddress: `${bankVa} • ${serviceName}`,
-        receiptItems: [
-          { name: `Tagihan ${serviceName}`, qty: 1, price: amount },
-          { name: 'Biaya Admin VA', qty: 1, price: 0 },
+      setLastAction({
+        title: 'Pembayaran VA Berhasil',
+        subtitle: `Tagihan ${serviceName} melalui ${bankVa} telah lunas dan tercatat di Riwayat kamu.`,
+        rows: [
+          { label: 'Layanan', value: serviceName },
+          { label: 'Penyedia VA', value: bankVa },
+          { label: 'Nomor VA', value: cleanVa },
+          { label: 'Nominal', value: formatRp(amount) },
+          { label: 'Biaya Admin', value: 'Gratis' },
+          { label: 'Sisa limit hari ini', value: formatRp(newRemaining) },
+          { label: 'Sisa saldo kamu', value: formatRp(newSaldo) },
         ],
-      },
-      ...prev,
-    ]);
-
-    setLastAction({
-      title: 'Pembayaran VA Berhasil',
-      subtitle: `Tagihan ${serviceName} melalui ${bankVa} telah lunas dan tercatat di Riwayat kamu.`,
-      rows: [
-        { label: 'Layanan', value: serviceName },
-        { label: 'Penyedia VA', value: bankVa },
-        { label: 'Nomor VA', value: cleanVa },
-        { label: 'Nominal', value: formatRp(amount) },
-        { label: 'Biaya Admin', value: 'Gratis' },
-        { label: 'Sisa limit hari ini', value: formatRp(newRemaining) },
-        { label: 'Sisa saldo kamu', value: formatRp(newSaldo) },
-      ],
-      primaryBack: 'A1',
-      primaryLabel: 'Kembali ke Beranda',
-      secondaryGo: { label: 'Lihat Riwayat', screen: 'A2' },
+        primaryBack: 'A1',
+        primaryLabel: 'Kembali ke Beranda',
+        secondaryGo: { label: 'Lihat Riwayat', screen: 'A2' },
+      });
+      go('A6');
     });
-    go('A6');
     return true;
   };
 
@@ -449,82 +573,86 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       showToast(err);
       return false;
     }
-    const sender = childrenMap[activeAnakId];
+    const targetAnakId = activeAnakId;
+    const sender = childrenMap[targetAnakId];
     const newSaldo = sender.saldo - amount;
     const remainingAfter = Math.max(0, sender.limits.daily - (sender.spentToday + amount));
-    const receiptNo = `TF-${Math.floor(100000 + Math.random() * 899999)}`;
 
-    setChildrenMap((prev) => {
-      const next = { ...prev };
-      const nextWeekly = [...prev[activeAnakId].weeklySpendingK];
-      nextWeekly[6] = nextWeekly[6] + Math.round(amount / 1000);
-      next[activeAnakId] = {
-        ...prev[activeAnakId],
-        saldo: newSaldo,
-        spentToday: prev[activeAnakId].spentToday + amount,
-        spentMonth: prev[activeAnakId].spentMonth + amount,
-        weeklySpendingK: nextWeekly,
-      };
-      if (recipientChildId && recipientChildId !== activeAnakId) {
-        next[recipientChildId] = {
-          ...prev[recipientChildId],
-          saldo: prev[recipientChildId].saldo + amount,
+    openAuthChallenge('anak', `Transfer ke ${recipientName}`, amount, () => {
+      const receiptNo = `TF-${Math.floor(100000 + Math.random() * 899999)}`;
+
+      setChildrenMap((prev) => {
+        const next = { ...prev };
+        const nextWeekly = [...prev[targetAnakId].weeklySpendingK];
+        nextWeekly[6] = nextWeekly[6] + Math.round(amount / 1000);
+        next[targetAnakId] = {
+          ...prev[targetAnakId],
+          saldo: newSaldo,
+          spentToday: prev[targetAnakId].spentToday + amount,
+          spentMonth: prev[targetAnakId].spentMonth + amount,
+          weeklySpendingK: nextWeekly,
         };
-      }
-      return next;
-    });
-
-    const newTxs: Transaction[] = [
-      {
-        id: `tx-${Date.now()}`,
-        childId: activeAnakId,
-        title: `Transfer ke ${recipientName}`,
-        subtitle: note.trim() || 'Transfer keluarga',
-        amount: -amount,
-        category: 'Transfer',
-        timeLabel: 'Hari ini, baru saja',
-        dateIso: TODAY_ISO,
-        dayGroup: 'Hari ini',
-        method: 'Transfer Keluarga',
-        hasReceipt: true,
-        receiptNo,
-      },
-    ];
-
-    if (recipientChildId && recipientChildId !== activeAnakId) {
-      newTxs.push({
-        id: `tx-in-${Date.now()}`,
-        childId: recipientChildId,
-        title: `Transfer dari ${sender.name}`,
-        subtitle: note.trim() || 'Transfer keluarga',
-        amount: amount,
-        category: 'Transfer',
-        timeLabel: 'Hari ini, baru saja',
-        dateIso: TODAY_ISO,
-        dayGroup: 'Hari ini',
-        method: 'Transfer Keluarga',
-        hasReceipt: true,
-        receiptNo,
+        if (recipientChildId && recipientChildId !== targetAnakId) {
+          next[recipientChildId] = {
+            ...prev[recipientChildId],
+            saldo: prev[recipientChildId].saldo + amount,
+          };
+        }
+        return next;
       });
-    }
 
-    setTransactions((prev) => [...newTxs, ...prev]);
+      const newTxs: Transaction[] = [
+        {
+          id: `tx-${Date.now()}`,
+          childId: targetAnakId,
+          title: `Transfer ke ${recipientName}`,
+          subtitle: note.trim() || 'Transfer keluarga',
+          amount: -amount,
+          category: 'Transfer',
+          timeLabel: 'Hari ini, baru saja',
+          dateIso: TODAY_ISO,
+          dayGroup: 'Hari ini',
+          method: 'Transfer Keluarga',
+          hasReceipt: true,
+          receiptNo,
+        },
+      ];
 
-    setLastAction({
-      title: 'Transfer Berhasil',
-      subtitle: `${formatRp(amount)} sudah terkirim ke ${recipientName}. Struk digital tersimpan di Riwayat kamu.`,
-      rows: [
-        { label: 'Penerima', value: recipientName },
-        { label: 'Nominal', value: formatRp(amount) },
-        { label: 'Catatan', value: note.trim() || 'Transfer keluarga' },
-        { label: 'Sisa limit hari ini', value: formatRp(remainingAfter) },
-        { label: 'Sisa saldo kamu', value: formatRp(newSaldo) },
-      ],
-      primaryBack: 'A1',
-      primaryLabel: 'Kembali ke Beranda',
-      secondaryGo: { label: 'Lihat Riwayat', screen: 'A2' },
+      if (recipientChildId && recipientChildId !== targetAnakId) {
+        newTxs.push({
+          id: `tx-in-${Date.now()}`,
+          childId: recipientChildId,
+          title: `Transfer dari ${sender.name}`,
+          subtitle: note.trim() || 'Transfer keluarga',
+          amount: amount,
+          category: 'Transfer',
+          timeLabel: 'Hari ini, baru saja',
+          dateIso: TODAY_ISO,
+          dayGroup: 'Hari ini',
+          method: 'Transfer Keluarga',
+          hasReceipt: true,
+          receiptNo,
+        });
+      }
+
+      setTransactions((prev) => [...newTxs, ...prev]);
+
+      setLastAction({
+        title: 'Transfer Berhasil',
+        subtitle: `${formatRp(amount)} sudah terkirim ke ${recipientName}. Struk digital tersimpan di Riwayat kamu.`,
+        rows: [
+          { label: 'Penerima', value: recipientName },
+          { label: 'Nominal', value: formatRp(amount) },
+          { label: 'Catatan', value: note.trim() || 'Transfer keluarga' },
+          { label: 'Sisa limit hari ini', value: formatRp(remainingAfter) },
+          { label: 'Sisa saldo kamu', value: formatRp(newSaldo) },
+        ],
+        primaryBack: 'A1',
+        primaryLabel: 'Kembali ke Beranda',
+        secondaryGo: { label: 'Lihat Riwayat', screen: 'A2' },
+      });
+      go('A8');
     });
-    go('A8');
     return true;
   };
 
@@ -536,7 +664,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     note: string
   ): boolean => {
     const BI_FAST_FEE = 2500;
-    const sender = childrenMap[activeAnakId];
+    const targetAnakId = activeAnakId;
+    const sender = childrenMap[targetAnakId];
     const cleanAcc = accountNumber.replace(/\D/g, '');
     if (cleanAcc.length < 8) {
       showToast('Nomor rekening tujuan minimal 8 digit angka.');
@@ -546,7 +675,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       showToast('Masukkan nama pemilik rekening penerima.');
       return false;
     }
-    const err = validateOutflow(amount, activeAnakId);
+    const err = validateOutflow(amount, targetAnakId);
     if (err) {
       showToast(err);
       return false;
@@ -559,67 +688,70 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const totalDebit = amount + BI_FAST_FEE;
     const newSaldo = sender.saldo - totalDebit;
     const remainingAfter = Math.max(0, sender.limits.daily - (sender.spentToday + amount));
-    const receiptNo = `BF-${Math.floor(100000 + Math.random() * 899999)}`;
     const cleanRecipient = recipientName.trim();
     const maskedAcc = cleanAcc.length > 4 ? `•••• ${cleanAcc.slice(-4)}` : cleanAcc;
 
-    setChildrenMap((prev) => {
-      const c = prev[activeAnakId];
-      const nextWeekly = [...c.weeklySpendingK];
-      nextWeekly[6] = nextWeekly[6] + Math.round(amount / 1000);
-      return {
-        ...prev,
-        [activeAnakId]: {
-          ...c,
-          saldo: newSaldo,
-          spentToday: c.spentToday + amount,
-          spentMonth: c.spentMonth + amount,
-          weeklySpendingK: nextWeekly,
+    openAuthChallenge('anak', `Transfer ${bankName} • ${cleanRecipient}`, totalDebit, () => {
+      const receiptNo = `BF-${Math.floor(100000 + Math.random() * 899999)}`;
+
+      setChildrenMap((prev) => {
+        const c = prev[targetAnakId];
+        const nextWeekly = [...c.weeklySpendingK];
+        nextWeekly[6] = nextWeekly[6] + Math.round(amount / 1000);
+        return {
+          ...prev,
+          [targetAnakId]: {
+            ...c,
+            saldo: newSaldo,
+            spentToday: c.spentToday + amount,
+            spentMonth: c.spentMonth + amount,
+            weeklySpendingK: nextWeekly,
+          },
+        };
+      });
+
+      setTransactions((prev) => [
+        {
+          id: `tx-bank-${Date.now()}`,
+          childId: targetAnakId,
+          title: `Transfer ${bankName} • ${cleanRecipient}`,
+          subtitle: note.trim() || `Rek ${maskedAcc} via BI-FAST`,
+          amount: -amount,
+          category: 'Transfer',
+          timeLabel: 'Hari ini, baru saja',
+          dateIso: TODAY_ISO,
+          dayGroup: 'Hari ini',
+          method: 'Transfer Bank',
+          hasReceipt: true,
+          receiptNo,
+          merchantAddress: `${bankName} • Rek ${cleanAcc}`,
+          receiptItems: [
+            { name: `Transfer ke ${cleanRecipient}`, qty: 1, price: amount },
+            { name: 'Biaya Admin BI-FAST', qty: 1, price: BI_FAST_FEE },
+          ],
         },
-      };
-    });
+        ...prev,
+      ]);
 
-    setTransactions((prev) => [
-      {
-        id: `tx-bank-${Date.now()}`,
-        childId: activeAnakId,
-        title: `Transfer ${bankName} • ${cleanRecipient}`,
-        subtitle: note.trim() || `Rek ${maskedAcc} via BI-FAST`,
-        amount: -amount,
-        category: 'Transfer',
-        timeLabel: 'Hari ini, baru saja',
-        dateIso: TODAY_ISO,
-        dayGroup: 'Hari ini',
-        method: 'Transfer Bank',
-        hasReceipt: true,
-        receiptNo,
-        merchantAddress: `${bankName} • Rek ${cleanAcc}`,
-        receiptItems: [
-          { name: `Transfer ke ${cleanRecipient}`, qty: 1, price: amount },
-          { name: 'Biaya Admin BI-FAST', qty: 1, price: BI_FAST_FEE },
+      setLastAction({
+        title: 'Transfer Bank Berhasil',
+        subtitle: `${formatRp(amount)} telah dikirim ke rekening ${bankName} atas nama ${cleanRecipient}.`,
+        rows: [
+          { label: 'Bank Tujuan', value: bankName },
+          { label: 'Nomor Rekening', value: cleanAcc },
+          { label: 'Nama Penerima', value: cleanRecipient },
+          { label: 'Nominal Transfer', value: formatRp(amount) },
+          { label: 'Biaya Admin BI-FAST', value: formatRp(BI_FAST_FEE) },
+          { label: 'Total Debet', value: formatRp(totalDebit) },
+          { label: 'Sisa limit hari ini', value: formatRp(remainingAfter) },
+          { label: 'Sisa saldo kamu', value: formatRp(newSaldo) },
         ],
-      },
-      ...prev,
-    ]);
-
-    setLastAction({
-      title: 'Transfer Bank Berhasil',
-      subtitle: `${formatRp(amount)} telah dikirim ke rekening ${bankName} atas nama ${cleanRecipient}.`,
-      rows: [
-        { label: 'Bank Tujuan', value: bankName },
-        { label: 'Nomor Rekening', value: cleanAcc },
-        { label: 'Nama Penerima', value: cleanRecipient },
-        { label: 'Nominal Transfer', value: formatRp(amount) },
-        { label: 'Biaya Admin BI-FAST', value: formatRp(BI_FAST_FEE) },
-        { label: 'Total Debet', value: formatRp(totalDebit) },
-        { label: 'Sisa limit hari ini', value: formatRp(remainingAfter) },
-        { label: 'Sisa saldo kamu', value: formatRp(newSaldo) },
-      ],
-      primaryBack: 'A1',
-      primaryLabel: 'Kembali ke Beranda',
-      secondaryGo: { label: 'Lihat Riwayat', screen: 'A2' },
+        primaryBack: 'A1',
+        primaryLabel: 'Kembali ke Beranda',
+        secondaryGo: { label: 'Lihat Riwayat', screen: 'A2' },
+      });
+      go('A8');
     });
-    go('A8');
     return true;
   };
 
@@ -759,7 +891,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (!req || req.status !== 'Menunggu') return;
     if (req.amount > family.parentBalance) {
       showToast('Saldo Utama Anda tidak mencukupi. Silakan Top-Up terlebih dahulu.');
-      setPendingPinReqId(null);
       return;
     }
     const child = childrenMap[req.childId];
@@ -805,25 +936,36 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       primaryLabel: 'Kembali ke Ringkasan',
       secondaryGo: { label: 'Lihat Permintaan Lain', screen: 'B6' },
     });
-    setPendingPinReqId(null);
     go('B7');
   };
 
   const requestApprove = (reqId: string) => {
     setActiveRequestId(reqId);
-    if (family.pinForApproval) {
-      setPendingPinReqId(reqId);
+    const req = requests.find((r) => r.id === reqId);
+    if (!req || req.status !== 'Menunggu') return;
+    if (req.amount > family.parentBalance) {
+      showToast('Saldo Utama Anda tidak mencukupi. Silakan Top-Up terlebih dahulu.');
+      return;
+    }
+    if (family.biometricApproval) {
+      openAuthChallenge(
+        'ortu',
+        `Setujui Permintaan ${req.childName}`,
+        req.amount,
+        () => executeApprove(reqId),
+        'biometric'
+      );
+    } else if (family.pinForApproval) {
+      openAuthChallenge(
+        'ortu',
+        `Setujui Permintaan ${req.childName}`,
+        req.amount,
+        () => executeApprove(reqId),
+        'pin'
+      );
     } else {
       executeApprove(reqId);
     }
-  };
-
-  const confirmApproveWithPin = (reqId: string, pinInput: string): boolean => {
-    if (pinInput !== family.approvalPin) {
-      return false;
-    }
-    executeApprove(reqId);
-    return true;
   };
 
   const rejectRequest = (reqId: string, quickReason: string, customNote: string) => {
@@ -850,34 +992,36 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return false;
     }
     const child = childrenMap[childId];
-    setFamily((prev) => ({ ...prev, parentBalance: Math.max(0, prev.parentBalance - amount) }));
-    setChildrenMap((prev) => ({
-      ...prev,
-      [childId]: {
-        ...prev[childId],
-        saldo: prev[childId].saldo + amount,
-        limits: { ...prev[childId].limits, routineAuto: makeRoutine },
-      },
-    }));
-    setTransactions((prev) => [
-      {
-        id: `tx-saku-${Date.now()}`,
-        childId,
-        title: 'Uang Saku Masuk',
-        subtitle: note.trim() || `Dari ${family.parentName}`,
-        amount,
-        category: 'Uang Saku',
-        timeLabel: 'Hari ini, baru saja',
-        dateIso: TODAY_ISO,
-        dayGroup: 'Hari ini',
-        method: makeRoutine ? 'Uang Saku Otomatis' : 'Transfer Keluarga',
-        hasReceipt: true,
-        receiptNo: `US-${Math.floor(1000 + Math.random() * 9000)}`,
-      },
-      ...prev,
-    ]);
-    showToast(`Uang saku ${formatRp(amount)} terkirim ke ${child.name}!`);
-    go('B1');
+    openAuthChallenge('ortu', `Kirim Uang Saku ke ${child.name}`, amount, () => {
+      setFamily((prev) => ({ ...prev, parentBalance: Math.max(0, prev.parentBalance - amount) }));
+      setChildrenMap((prev) => ({
+        ...prev,
+        [childId]: {
+          ...prev[childId],
+          saldo: prev[childId].saldo + amount,
+          limits: { ...prev[childId].limits, routineAuto: makeRoutine },
+        },
+      }));
+      setTransactions((prev) => [
+        {
+          id: `tx-saku-${Date.now()}`,
+          childId,
+          title: 'Uang Saku Masuk',
+          subtitle: note.trim() || `Dari ${family.parentName}`,
+          amount,
+          category: 'Uang Saku',
+          timeLabel: 'Hari ini, baru saja',
+          dateIso: TODAY_ISO,
+          dayGroup: 'Hari ini',
+          method: makeRoutine ? 'Uang Saku Otomatis' : 'Transfer Keluarga',
+          hasReceipt: true,
+          receiptNo: `US-${Math.floor(1000 + Math.random() * 9000)}`,
+        },
+        ...prev,
+      ]);
+      showToast(`Uang saku ${formatRp(amount)} terkirim ke ${child.name}!`);
+      go('B1');
+    });
     return true;
   };
 
@@ -992,14 +1136,26 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }));
   };
 
-  const toggleAnakSetting = (childId: ChildId, key: 'remindReceipt' | 'remindLimitLow') => {
+  const toggleAnakSetting = (
+    childId: ChildId,
+    key: 'remindReceipt' | 'remindLimitLow' | 'biometricEnabled'
+  ) => {
+    const nextVal = !childrenMap[childId][key];
     setChildrenMap((prev) => ({
       ...prev,
       [childId]: {
         ...prev[childId],
-        [key]: !prev[childId][key],
+        [key]: nextVal,
       },
     }));
+    if (key === 'biometricEnabled') {
+      saveBiometricPrefs({ [childId]: nextVal });
+      showToast(
+        nextVal
+          ? `Verifikasi Biometrik ${childrenMap[childId].name} diaktifkan`
+          : `Verifikasi Biometrik ${childrenMap[childId].name} dinonaktifkan`
+      );
+    }
   };
 
   const markTxNormal = (txId: string) => {
@@ -1011,6 +1167,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const resetDemo = () => {
+    try {
+      window.localStorage.removeItem(BIOMETRIC_STORAGE_KEY);
+    } catch {
+      // Ignore storage unavailability
+    }
     setFamily({ ...INITIAL_FAMILY });
     setChildrenMap(structuredClone(INITIAL_CHILDREN));
     setTransactions(structuredClone(INITIAL_TRANSACTIONS));
@@ -1024,7 +1185,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setActiveGoalId('g1');
     setActiveRequestId('req1');
     setLastAction(null);
-    setPendingPinReqId(null);
+    pendingAuthCallbackRef.current = null;
+    setPendingAuth(null);
     setReceiptModalTxId(null);
     setLogoutConfirmOpen(false);
     showToast('Data dikembalikan ke kondisi awal');
@@ -1056,8 +1218,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       parentTopUps,
       paymentMethods,
       lastAction,
-      pendingPinReqId,
-      setPendingPinReqId,
+      pendingAuth,
+      cancelPendingAuth,
+      completeBiometricAuth,
+      confirmPinAuth,
       receiptModalTxId,
       setReceiptModalTxId,
       logoutConfirmOpen,
@@ -1076,7 +1240,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       createGoal,
       submitMoneyRequest,
       requestApprove,
-      confirmApproveWithPin,
       rejectRequest,
       sendAllowance,
       topUpParentBalance,
@@ -1105,7 +1268,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       parentTopUps,
       paymentMethods,
       lastAction,
-      pendingPinReqId,
+      pendingAuth,
       receiptModalTxId,
       logoutConfirmOpen,
       qrisTab,

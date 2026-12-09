@@ -631,7 +631,21 @@ export const AnakScreens: React.FC = () => {
           </NeoCard>
 
           <NeoCard variant="surface" padding="16px" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-            <strong style={{ fontSize: '14px', fontWeight: 900 }}>Pengaturan Notifikasi Kamu</strong>
+            <strong style={{ fontSize: '14px', fontWeight: 900 }}>Keamanan & Notifikasi Kamu</strong>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontSize: '13px', fontWeight: 800 }}>Verifikasi Biometrik</div>
+                <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--neo-muted)' }}>
+                  Sidik jari / Face ID saat bayar & transfer kamu
+                </div>
+              </div>
+              <NeoToggle
+                checked={child.biometricEnabled}
+                onChange={() => toggleAnakSetting(activeAnakId, 'biometricEnabled')}
+                ariaLabel="Verifikasi biometrik akun anak"
+              />
+            </div>
+            <hr className="neo-divider" />
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
               <span style={{ fontSize: '13px', fontWeight: 700 }}>Pengingat unggah struk</span>
               <NeoToggle

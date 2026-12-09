@@ -936,6 +936,20 @@ export const OrtuScreens: React.FC = () => {
                 ariaLabel="PIN untuk persetujuan"
               />
             </div>
+            <hr className="neo-divider" />
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontSize: '12.5px', fontWeight: 800 }}>Verifikasi Biometrik</div>
+                <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--neo-muted)' }}>
+                  Sidik jari / Face ID saat konfirmasi transaksi Anda
+                </div>
+              </div>
+              <NeoToggle
+                checked={family.biometricApproval}
+                onChange={() => updateFamily({ biometricApproval: !family.biometricApproval })}
+                ariaLabel="Verifikasi biometrik orang tua"
+              />
+            </div>
           </NeoCard>
 
           <NeoButton

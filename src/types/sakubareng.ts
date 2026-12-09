@@ -103,6 +103,8 @@ export interface ChildProfile {
   limits: ChildLimits;
   remindReceipt: boolean;
   remindLimitLow: boolean;
+  biometricEnabled: boolean;
+  pin: string;
 }
 
 export interface FamilySettings {
@@ -112,7 +114,17 @@ export interface FamilySettings {
   parentBalance: number;
   weeklyDigest: boolean;
   pinForApproval: boolean;
+  biometricApproval: boolean;
   approvalPin: string;
+}
+
+export interface PendingAuthChallenge {
+  actorRole: 'ortu' | 'anak';
+  actorLabel: string;
+  summaryTitle: string;
+  amount: number;
+  initialMode: 'biometric' | 'pin';
+  expectedPin: string;
 }
 
 export type ParentTopUpCategory = 'Transfer Bank / VA' | 'Agen / Minimarket' | 'E-Wallet';
