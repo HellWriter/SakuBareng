@@ -61,6 +61,7 @@ export const AnakScreens: React.FC = () => {
     validateOutflow,
     payQris,
     sendTransfer,
+    sendBankTransfer,
     setDefaultPaymentMethod,
     uploadReceipt,
     depositGoal,
@@ -80,6 +81,11 @@ export const AnakScreens: React.FC = () => {
 
   const [qrisAmount, setQrisAmount] = useState(18000);
   const [tfRecipient, setTfRecipient] = useState<'ortu' | 'adik'>('adik');
+  const [tfMode, setTfMode] = useState<'keluarga' | 'bank'>('keluarga');
+  const [bankName, setBankName] = useState('BCA');
+  const [bankAccNo, setBankAccNo] = useState('5270812345');
+  const [bankRecipient, setBankRecipient] = useState('Budi Santoso');
+  const [bankVerified, setBankVerified] = useState(true);
   const [tfAmount, setTfAmount] = useState(25000);
   const [tfNote, setTfNote] = useState('Jajan bareng');
   const [depositAmount, setDepositAmount] = useState(100000);
@@ -771,55 +777,180 @@ export const AnakScreens: React.FC = () => {
   }
 
   if (screen === 'A7') {
+    const BI_FAST_FEE = 2500;
     const remainingDaily = Math.max(0, child.limits.daily - child.spentToday);
     const otherChild: ChildId = activeAnakId === 'raka' ? 'nayla' : 'raka';
     const otherChildObj = childrenMap[otherChild];
-    const validationErr = validateOutflow(tfAmount);
+
+    const cleanBankAcc = bankAccNo.replace(/\D/g, '');
+    const bankBlockedMsg = !child.limits.allowBankTransfer
+      ? `Transfer ke rekening bank dinonaktifkan oleh ${family.parentName}.`
+      : null;
+    const baseOutflowErr = validateOutflow(tfAmount);
+    const bankFeeErr =
+      tfMode === 'bank' && !baseOutflowErr && tfAmount + BI_FAST_FEE > child.saldo
+        ? 'Saldo kamu tidak mencukupi untuk nominal + biaya BI-FAST Rp 2.500.'
+        : null;
+    const bankInputErr =
+      tfMode === 'bank' && cleanBankAcc.length < 8
+        ? 'Masukkan nomor rekening minimal 8 digit angka.'
+        : tfMode === 'bank' && bankRecipient.trim().length < 2
+          ? 'Masukkan nama penerima rekening.'
+          : null;
+
+    const validationErr =
+      tfMode === 'bank'
+        ? bankBlockedMsg || bankInputErr || baseOutflowErr || bankFeeErr
+        : baseOutflowErr;
+
+    const handleCheckBankAcc = () => {
+      if (cleanBankAcc.length < 8) {
+        setBankVerified(false);
+        showToast('Nomor rekening minimal 8 digit.');
+        return;
+      }
+      const directoryNames = ['Budi Santoso', 'Toko Buku Cerdas', 'Koperasi Kampus', 'Siti Aminah'];
+      const chosen = bankRecipient.trim().length >= 2
+        ? bankRecipient.trim()
+        : directoryNames[cleanBankAcc.charCodeAt(cleanBankAcc.length - 1) % directoryNames.length];
+      setBankRecipient(chosen);
+      setBankVerified(true);
+      showToast(`Rekening ${bankName} atas nama ${chosen} terverifikasi!`);
+    };
 
     return (
       <div className="neo-screen">
-        <NeoHeader title="Transfer Keluarga" subtitle="Kirim saldo ke anggota keluarga kamu" backTo="A1" />
+        <NeoHeader title="Transfer" subtitle="Kirim ke keluarga atau rekening bank" backTo="A1" />
         <div className="neo-scroll-body">
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+          {/* Symmetrical Mode Switcher */}
+          <div
+            role="group"
+            aria-label="Jenis tujuan transfer"
+            style={{
+              display: 'grid',
+              gridTemplateColumns: '1fr 1fr',
+              gap: '4px',
+              padding: '4px',
+              borderRadius: '14px',
+              border: 'var(--border-ctl)',
+              background: 'var(--neo-surface)',
+            }}
+          >
             {[
-              { key: 'ortu' as const, name: family.parentName, role: 'Orang Tua' },
-              { key: 'adik' as const, name: otherChildObj.name, role: otherChildObj.level },
-            ].map((p) => {
-              const active = tfRecipient === p.key;
+              { key: 'keluarga' as const, label: 'Sesama Keluarga' },
+              { key: 'bank' as const, label: 'Rekening Bank' },
+            ].map((tab) => {
+              const active = tfMode === tab.key;
               return (
-                <NeoCard
-                  key={p.key}
-                  variant={active ? 'lime' : 'surface'}
-                  padding="12px"
-                  onClick={() => setTfRecipient(p.key)}
-                  style={{ display: 'flex', alignItems: 'center', gap: '8px' }}
+                <button
+                  key={tab.key}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setTfMode(tab.key)}
+                  className="neo-pressable"
+                  style={{
+                    minHeight: '44px',
+                    borderRadius: '10px',
+                    border: active ? '2px solid #000000' : '2px solid transparent',
+                    background: active ? 'var(--neo-lime)' : 'transparent',
+                    fontSize: '12.5px',
+                    fontWeight: 900,
+                    display: 'grid',
+                    placeItems: 'center',
+                    textAlign: 'center',
+                  }}
                 >
-                  <div
-                    style={{
-                      width: '36px',
-                      height: '36px',
-                      borderRadius: '10px',
-                      border: '2px solid #000',
-                      background: active ? '#000' : 'var(--neo-magenta)',
-                      color: active ? '#FFF' : '#000',
-                      display: 'grid',
-                      placeItems: 'center',
-                      fontWeight: 900,
-                      flexShrink: 0,
-                    }}
-                  >
-                    {p.name[0]}
-                  </div>
-                  <div style={{ minWidth: 0 }}>
-                    <div className="truncate" style={{ fontSize: '13px', fontWeight: 900 }}>
-                      {p.name}
-                    </div>
-                    <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--neo-muted)' }}>{p.role}</div>
-                  </div>
-                </NeoCard>
+                  {tab.label}
+                </button>
               );
             })}
           </div>
+
+          {tfMode === 'keluarga' ? (
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+              {[
+                { key: 'ortu' as const, name: family.parentName, role: 'Orang Tua' },
+                { key: 'adik' as const, name: otherChildObj.name, role: otherChildObj.level },
+              ].map((p) => {
+                const active = tfRecipient === p.key;
+                return (
+                  <NeoCard
+                    key={p.key}
+                    variant={active ? 'lime' : 'surface'}
+                    padding="12px"
+                    onClick={() => setTfRecipient(p.key)}
+                    style={{ display: 'flex', alignItems: 'center', gap: '8px' }}
+                  >
+                    <div
+                      style={{
+                        width: '36px',
+                        height: '36px',
+                        borderRadius: '10px',
+                        border: '2px solid #000',
+                        background: active ? '#000' : 'var(--neo-magenta)',
+                        color: active ? '#FFF' : '#000',
+                        display: 'grid',
+                        placeItems: 'center',
+                        fontWeight: 900,
+                        flexShrink: 0,
+                      }}
+                    >
+                      {p.name[0]}
+                    </div>
+                    <div style={{ minWidth: 0 }}>
+                      <div className="truncate" style={{ fontSize: '13px', fontWeight: 900 }}>
+                        {p.name}
+                      </div>
+                      <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--neo-muted)' }}>{p.role}</div>
+                    </div>
+                  </NeoCard>
+                );
+              })}
+            </div>
+          ) : (
+            <NeoCard variant="surface" padding="16px" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                <strong style={{ fontSize: '13.5px', fontWeight: 900 }}>Rekening Bank Tujuan</strong>
+                {bankVerified && <NeoBadge color="lime">Rekening terverifikasi</NeoBadge>}
+              </div>
+              <NeoQuickChips
+                compact
+                ariaLabel="Pilih bank tujuan"
+                options={[
+                  { label: 'BCA', value: 'BCA' },
+                  { label: 'Mandiri', value: 'Mandiri' },
+                  { label: 'BRI', value: 'BRI' },
+                  { label: 'BNI', value: 'BNI' },
+                  { label: 'BSI', value: 'BSI' },
+                  { label: 'SeaBank', value: 'SeaBank' },
+                ]}
+                selected={bankName}
+                onSelect={(b) => {
+                  setBankName(b);
+                  setBankVerified(cleanBankAcc.length >= 8 && bankRecipient.trim().length >= 2);
+                }}
+              />
+              <NeoInput
+                label="Nomor Rekening Tujuan"
+                inputMode="numeric"
+                rightHint="Cek Rekening"
+                onRightAction={handleCheckBankAcc}
+                placeholder="Masukkan minimal 8 digit"
+                value={bankAccNo}
+                onChange={(e) => {
+                  const digits = e.target.value.replace(/\D/g, '').slice(0, 16);
+                  setBankAccNo(digits);
+                  setBankVerified(false);
+                }}
+              />
+              <NeoInput
+                label="Nama Penerima"
+                placeholder="Nama pemilik rekening"
+                value={bankRecipient}
+                onChange={(e) => setBankRecipient(e.target.value)}
+              />
+            </NeoCard>
+          )}
 
           <NeoCurrencyInput
             label="Nominal Transfer"
@@ -830,12 +961,21 @@ export const AnakScreens: React.FC = () => {
           <NeoQuickChips
             compact
             ariaLabel="Pilihan cepat nominal transfer"
-            options={[
-              { label: 'Rp 10rb', value: 10000 },
-              { label: 'Rp 25rb', value: 25000 },
-              { label: 'Rp 50rb', value: 50000 },
-              { label: 'Rp 100rb', value: 100000 },
-            ]}
+            options={
+              tfMode === 'bank'
+                ? [
+                    { label: 'Rp 25rb', value: 25000 },
+                    { label: 'Rp 50rb', value: 50000 },
+                    { label: 'Rp 100rb', value: 100000 },
+                    { label: 'Rp 200rb', value: 200000 },
+                  ]
+                : [
+                    { label: 'Rp 10rb', value: 10000 },
+                    { label: 'Rp 25rb', value: 25000 },
+                    { label: 'Rp 50rb', value: 50000 },
+                    { label: 'Rp 100rb', value: 100000 },
+                  ]
+            }
             selected={tfAmount}
             onSelect={setTfAmount}
           />
@@ -861,8 +1001,20 @@ export const AnakScreens: React.FC = () => {
             </div>
           )}
 
-          <NeoCard variant="grey" padding="12px 16px">
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12.5px', marginBottom: '6px' }}>
+          <NeoCard variant="grey" padding="12px 16px" style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+            {tfMode === 'bank' && (
+              <>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12.5px' }}>
+                  <span style={{ fontWeight: 600 }}>Biaya Admin BI-FAST</span>
+                  <strong className="tabular-nums">{formatRp(BI_FAST_FEE)}</strong>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12.5px' }}>
+                  <span style={{ fontWeight: 600 }}>Total Debet</span>
+                  <strong className="tabular-nums">{formatRp(tfAmount + BI_FAST_FEE)}</strong>
+                </div>
+              </>
+            )}
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12.5px' }}>
               <span style={{ fontWeight: 600 }}>Saldo kamu</span>
               <strong className="tabular-nums">{formatRp(child.saldo)}</strong>
             </div>
@@ -878,16 +1030,22 @@ export const AnakScreens: React.FC = () => {
             variant="primary"
             disabled={Boolean(validationErr)}
             icon={<Send size={17} strokeWidth={2.5} />}
-            onClick={() =>
-              sendTransfer(
-                tfRecipient === 'ortu' ? family.parentName : otherChildObj.name,
-                tfRecipient === 'ortu' ? null : otherChild,
-                tfAmount,
-                tfNote
-              )
-            }
+            onClick={() => {
+              if (tfMode === 'bank') {
+                sendBankTransfer(bankName, cleanBankAcc, bankRecipient, tfAmount, tfNote);
+              } else {
+                sendTransfer(
+                  tfRecipient === 'ortu' ? family.parentName : otherChildObj.name,
+                  tfRecipient === 'ortu' ? null : otherChild,
+                  tfAmount,
+                  tfNote
+                );
+              }
+            }}
           >
-            Kirim Transfer {formatRp(tfAmount)}
+            {tfMode === 'bank'
+              ? `Kirim ke ${bankName} • ${formatRp(tfAmount)}`
+              : `Kirim Transfer ${formatRp(tfAmount)}`}
           </NeoButton>
         </div>
       </div>

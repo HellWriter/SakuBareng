@@ -68,6 +68,13 @@ interface AppContextValue {
     amount: number,
     note: string
   ) => boolean;
+  sendBankTransfer: (
+    bankName: string,
+    accountNumber: string,
+    recipientName: string,
+    amount: number,
+    note: string
+  ) => boolean;
   uploadReceipt: (txId: string) => void;
   depositGoal: (goalId: string, amount: number) => boolean;
   createGoal: (
@@ -350,6 +357,104 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         { label: 'Penerima', value: recipientName },
         { label: 'Nominal', value: formatRp(amount) },
         { label: 'Catatan', value: note.trim() || 'Transfer keluarga' },
+        { label: 'Sisa limit hari ini', value: formatRp(remainingAfter) },
+        { label: 'Sisa saldo kamu', value: formatRp(newSaldo) },
+      ],
+      primaryBack: 'A1',
+      primaryLabel: 'Kembali ke Beranda',
+      secondaryGo: { label: 'Lihat Riwayat', screen: 'A2' },
+    });
+    go('A8');
+    return true;
+  };
+
+  const sendBankTransfer = (
+    bankName: string,
+    accountNumber: string,
+    recipientName: string,
+    amount: number,
+    note: string
+  ): boolean => {
+    const BI_FAST_FEE = 2500;
+    const sender = childrenMap[activeAnakId];
+    if (!sender.limits.allowBankTransfer) {
+      showToast('Transfer ke rekening bank dinonaktifkan oleh orang tua kamu.');
+      return false;
+    }
+    const cleanAcc = accountNumber.replace(/\D/g, '');
+    if (cleanAcc.length < 8) {
+      showToast('Nomor rekening tujuan minimal 8 digit angka.');
+      return false;
+    }
+    if (recipientName.trim().length < 2) {
+      showToast('Masukkan nama pemilik rekening penerima.');
+      return false;
+    }
+    const err = validateOutflow(amount, activeAnakId);
+    if (err) {
+      showToast(err);
+      return false;
+    }
+    if (amount + BI_FAST_FEE > sender.saldo) {
+      showToast('Saldo kamu tidak mencukupi untuk nominal + biaya BI-FAST Rp 2.500');
+      return false;
+    }
+
+    const totalDebit = amount + BI_FAST_FEE;
+    const newSaldo = sender.saldo - totalDebit;
+    const remainingAfter = Math.max(0, sender.limits.daily - (sender.spentToday + amount));
+    const receiptNo = `BF-${Math.floor(100000 + Math.random() * 899999)}`;
+    const cleanRecipient = recipientName.trim();
+    const maskedAcc = cleanAcc.length > 4 ? `•••• ${cleanAcc.slice(-4)}` : cleanAcc;
+
+    setChildrenMap((prev) => {
+      const c = prev[activeAnakId];
+      const nextWeekly = [...c.weeklySpendingK];
+      nextWeekly[6] = nextWeekly[6] + Math.round(amount / 1000);
+      return {
+        ...prev,
+        [activeAnakId]: {
+          ...c,
+          saldo: newSaldo,
+          spentToday: c.spentToday + amount,
+          spentMonth: c.spentMonth + amount,
+          weeklySpendingK: nextWeekly,
+        },
+      };
+    });
+
+    setTransactions((prev) => [
+      {
+        id: `tx-bank-${Date.now()}`,
+        childId: activeAnakId,
+        title: `Transfer ${bankName} • ${cleanRecipient}`,
+        subtitle: note.trim() || `Rek ${maskedAcc} via BI-FAST`,
+        amount: -amount,
+        category: 'Transfer',
+        timeLabel: 'Hari ini, baru saja',
+        dayGroup: 'Hari ini',
+        method: 'Transfer Bank',
+        hasReceipt: true,
+        receiptNo,
+        merchantAddress: `${bankName} • Rek ${cleanAcc}`,
+        receiptItems: [
+          { name: `Transfer ke ${cleanRecipient}`, qty: 1, price: amount },
+          { name: 'Biaya Admin BI-FAST', qty: 1, price: BI_FAST_FEE },
+        ],
+      },
+      ...prev,
+    ]);
+
+    setLastAction({
+      title: 'Transfer Bank Berhasil',
+      subtitle: `${formatRp(amount)} telah dikirim ke rekening ${bankName} atas nama ${cleanRecipient}.`,
+      rows: [
+        { label: 'Bank Tujuan', value: bankName },
+        { label: 'Nomor Rekening', value: cleanAcc },
+        { label: 'Nama Penerima', value: cleanRecipient },
+        { label: 'Nominal Transfer', value: formatRp(amount) },
+        { label: 'Biaya Admin BI-FAST', value: formatRp(BI_FAST_FEE) },
+        { label: 'Total Debet', value: formatRp(totalDebit) },
         { label: 'Sisa limit hari ini', value: formatRp(remainingAfter) },
         { label: 'Sisa saldo kamu', value: formatRp(newSaldo) },
       ],
@@ -802,6 +907,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       hasLateMissingReceipt,
       payQris,
       sendTransfer,
+      sendBankTransfer,
       uploadReceipt,
       depositGoal,
       createGoal,

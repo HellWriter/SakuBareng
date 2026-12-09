@@ -25,7 +25,12 @@ export interface Transaction {
   category: TxCategory;
   timeLabel: string;
   dayGroup: 'Hari ini' | 'Kemarin' | 'Minggu ini';
-  method: 'Pembayaran QRIS' | 'Transfer Keluarga' | 'Uang Saku Otomatis' | 'Persetujuan Orang Tua';
+  method:
+    | 'Pembayaran QRIS'
+    | 'Transfer Keluarga'
+    | 'Transfer Bank'
+    | 'Uang Saku Otomatis'
+    | 'Persetujuan Orang Tua';
   hasReceipt: boolean;
   receiptNo?: string;
   merchantAddress?: string;
