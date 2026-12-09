@@ -6,14 +6,19 @@ import {
   Camera,
   Check,
   ChevronRight,
+  CreditCard,
+  Landmark,
+  Lock,
   LogOut,
   Plus,
   PlusCircle,
   QrCode,
   Receipt,
   Send,
+  ShieldCheck,
   Target,
   Upload,
+  Wallet,
 } from 'lucide-react';
 import {
   NeoBadge,
@@ -45,6 +50,7 @@ export const AnakScreens: React.FC = () => {
     transactions,
     goals,
     requests,
+    paymentMethods,
     activeTxId,
     setActiveTxId,
     activeGoalId,
@@ -55,6 +61,7 @@ export const AnakScreens: React.FC = () => {
     validateOutflow,
     payQris,
     sendTransfer,
+    setDefaultPaymentMethod,
     uploadReceipt,
     depositGoal,
     createGoal,
@@ -517,6 +524,42 @@ export const AnakScreens: React.FC = () => {
             <NeoBadge color="lime">Aktif</NeoBadge>
           </NeoCard>
 
+          <NeoCard
+            variant="surface"
+            padding="16px"
+            onClick={() => go('A15')}
+            style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
+              <span
+                style={{
+                  width: '40px',
+                  height: '40px',
+                  borderRadius: '12px',
+                  border: '2px solid #000',
+                  background: 'var(--neo-mint)',
+                  display: 'grid',
+                  placeItems: 'center',
+                  flexShrink: 0,
+                }}
+              >
+                <CreditCard size={18} strokeWidth={2.5} />
+              </span>
+              <div style={{ minWidth: 0 }}>
+                <strong className="truncate" style={{ display: 'block', fontSize: '14px', fontWeight: 900 }}>
+                  Metode Pembayaran Kamu
+                </strong>
+                <div className="truncate" style={{ fontSize: '11.5px', fontWeight: 600, color: 'var(--neo-muted)' }}>
+                  Saldo Uang Saku, QRIS & Transfer Bank
+                </div>
+              </div>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+              <NeoBadge color="lime">Aktif</NeoBadge>
+              <ChevronRight size={16} strokeWidth={2.75} />
+            </div>
+          </NeoCard>
+
           <NeoCard variant="surface" padding="16px" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
             <strong style={{ fontSize: '14px', fontWeight: 900 }}>Aturan dari {family.parentName}</strong>
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12.5px' }}>
@@ -574,7 +617,9 @@ export const AnakScreens: React.FC = () => {
 
   if (screen === 'A5') {
     const remainingDaily = Math.max(0, child.limits.daily - child.spentToday);
-    const validationErr = validateOutflow(qrisAmount);
+    const validationErr = !child.limits.allowQris
+      ? `Pembayaran QRIS dinonaktifkan oleh ${family.parentName}.`
+      : validateOutflow(qrisAmount);
 
     return (
       <div className="neo-screen">
@@ -1031,6 +1076,129 @@ export const AnakScreens: React.FC = () => {
           >
             Simpan Tujuan
           </NeoButton>
+        </div>
+      </div>
+    );
+  }
+
+  if (screen === 'A15') {
+    const anakMethods = paymentMethods.filter((m) => m.owner === 'anak');
+    const isMethodLive = (mId: string, defaultEnabled: boolean) => {
+      if (mId === 'pm-anak-2') return child.limits.allowQris;
+      if (mId === 'pm-anak-3') return child.limits.allowBankTransfer;
+      return defaultEnabled;
+    };
+
+    return (
+      <div className="neo-screen">
+        <NeoHeader
+          title="Metode Pembayaran"
+          subtitle="Sumber dana & kanal transaksi kamu"
+          backTo="A4"
+        />
+        <div className="neo-scroll-body">
+          <NeoCard variant="lime" padding="16px" style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <span
+              style={{
+                width: '44px',
+                height: '44px',
+                borderRadius: '12px',
+                border: '2px solid #000',
+                background: '#FFFFFF',
+                display: 'grid',
+                placeItems: 'center',
+                flexShrink: 0,
+              }}
+            >
+              <ShieldCheck size={20} strokeWidth={2.5} />
+            </span>
+            <div style={{ minWidth: 0 }}>
+              <strong style={{ display: 'block', fontSize: '13.5px', fontWeight: 900 }}>
+                Terkoneksi ke Pengawasan {family.parentName}
+              </strong>
+              <div style={{ fontSize: '11.5px', fontWeight: 700 }}>
+                Limit harian {formatRp(child.limits.daily)} • Per transaksi {formatRp(child.limits.perTx)}
+              </div>
+            </div>
+          </NeoCard>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            {anakMethods.map((m) => {
+              const liveEnabled = isMethodLive(m.id, m.enabled);
+              const canSetDefault = liveEnabled && (m.type === 'wallet' || m.type === 'qris');
+              return (
+                <NeoCard
+                  key={m.id}
+                  variant={m.isDefault ? 'mint' : 'surface'}
+                  padding="16px"
+                  style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                    <span
+                      style={{
+                        width: '40px',
+                        height: '40px',
+                        borderRadius: '12px',
+                        border: '2px solid #000',
+                        background: m.isDefault ? '#FFFFFF' : `var(--neo-${m.accent})`,
+                        display: 'grid',
+                        placeItems: 'center',
+                        flexShrink: 0,
+                      }}
+                    >
+                      {m.type === 'wallet' ? (
+                        <Wallet size={18} strokeWidth={2.5} />
+                      ) : m.type === 'qris' ? (
+                        <QrCode size={18} strokeWidth={2.5} />
+                      ) : m.type === 'bank' ? (
+                        <Landmark size={18} strokeWidth={2.5} />
+                      ) : (
+                        <CreditCard size={18} strokeWidth={2.5} />
+                      )}
+                    </span>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <strong className="truncate" style={{ display: 'block', fontSize: '14px', fontWeight: 900 }}>
+                        {m.provider}
+                      </strong>
+                      <div className="truncate" style={{ fontSize: '11.5px', fontWeight: 600, color: 'var(--neo-muted)' }}>
+                        {m.accountLabel}
+                      </div>
+                    </div>
+                    <NeoBadge color={liveEnabled ? 'lime' : 'orange'}>
+                      {liveEnabled ? 'Aktif' : 'Nonaktif'}
+                    </NeoBadge>
+                  </div>
+
+                  <hr className="neo-divider" />
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                    {m.parentControlled ? (
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '11.5px', fontWeight: 700, color: 'var(--neo-muted)' }}>
+                        <Lock size={13} strokeWidth={2.5} />
+                        <span>Diatur oleh {family.parentName}</span>
+                      </span>
+                    ) : (
+                      <span style={{ fontSize: '11.5px', fontWeight: 700, color: 'var(--neo-muted)' }}>
+                        Dompet utama kamu
+                      </span>
+                    )}
+
+                    {m.isDefault ? (
+                      <NeoBadge color="black">Dipakai Utama</NeoBadge>
+                    ) : canSetDefault ? (
+                      <NeoButton
+                        variant="secondary"
+                        size="sm"
+                        fullWidth={false}
+                        onClick={() => setDefaultPaymentMethod(m.id)}
+                      >
+                        Jadikan Pilihan Utama
+                      </NeoButton>
+                    ) : null}
+                  </div>
+                </NeoCard>
+              );
+            })}
+          </div>
         </div>
       </div>
     );

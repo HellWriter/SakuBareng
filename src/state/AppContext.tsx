@@ -8,6 +8,8 @@ import {
   MoneyRequest,
   ParentTopUpCategory,
   ParentTopUpRecord,
+  PaymentMethodItem,
+  PaymentMethodType,
   RequestCategory,
   SavingsGoal,
   ScreenId,
@@ -18,6 +20,7 @@ import {
   INITIAL_FAMILY,
   INITIAL_GOALS,
   INITIAL_PARENT_TOPUPS,
+  INITIAL_PAYMENT_METHODS,
   INITIAL_REQUESTS,
   INITIAL_TRANSACTIONS,
   formatRp,
@@ -46,6 +49,7 @@ interface AppContextValue {
   goals: SavingsGoal[];
   requests: MoneyRequest[];
   parentTopUps: ParentTopUpRecord[];
+  paymentMethods: PaymentMethodItem[];
   lastAction: LastActionSummary | null;
   // Modal states
   pendingPinReqId: string | null;
@@ -94,6 +98,15 @@ interface AppContextValue {
     fee: number,
     paymentCode: string
   ) => boolean;
+  setDefaultPaymentMethod: (id: string) => void;
+  togglePaymentMethod: (id: string) => void;
+  addParentPaymentMethod: (
+    type: PaymentMethodType,
+    provider: string,
+    accountNumber: string,
+    holderName: string
+  ) => boolean;
+  removeParentPaymentMethod: (id: string) => void;
   updateLimits: (childId: ChildId, patch: Partial<ChildLimits>) => void;
   toggleAnakSetting: (childId: ChildId, key: 'remindReceipt' | 'remindLimitLow') => void;
   markTxNormal: (txId: string) => void;
@@ -121,6 +134,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [requests, setRequests] = useState<MoneyRequest[]>(() => structuredClone(INITIAL_REQUESTS));
   const [parentTopUps, setParentTopUps] = useState<ParentTopUpRecord[]>(() =>
     structuredClone(INITIAL_PARENT_TOPUPS)
+  );
+  const [paymentMethods, setPaymentMethods] = useState<PaymentMethodItem[]>(() =>
+    structuredClone(INITIAL_PAYMENT_METHODS)
   );
 
   const [activeTxId, setActiveTxId] = useState<string>('tx2');
@@ -190,6 +206,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const payQris = (merchant: string, amount: number): boolean => {
+    if (!childrenMap[activeAnakId].limits.allowQris) {
+      showToast('Pembayaran QRIS sedang dinonaktifkan oleh orang tua kamu.');
+      return false;
+    }
     const err = validateOutflow(amount, activeAnakId);
     if (err) {
       showToast(err);
@@ -626,6 +646,78 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return true;
   };
 
+  const setDefaultPaymentMethod = (id: string) => {
+    const target = paymentMethods.find((m) => m.id === id);
+    if (!target || !target.enabled) {
+      showToast('Aktifkan metode pembayaran terlebih dahulu.');
+      return;
+    }
+    setPaymentMethods((prev) =>
+      prev.map((m) =>
+        m.owner === target.owner ? { ...m, isDefault: m.id === id } : m
+      )
+    );
+    showToast(`${target.provider} dijadikan metode utama.`);
+  };
+
+  const togglePaymentMethod = (id: string) => {
+    const target = paymentMethods.find((m) => m.id === id);
+    if (!target) return;
+    if (target.isDefault && target.enabled) {
+      showToast('Pindahkan metode utama terlebih dahulu sebelum menonaktifkan.');
+      return;
+    }
+    setPaymentMethods((prev) =>
+      prev.map((m) => (m.id === id ? { ...m, enabled: !m.enabled } : m))
+    );
+    showToast(`${target.provider} ${target.enabled ? 'dinonaktifkan' : 'diaktifkan'}.`);
+  };
+
+  const addParentPaymentMethod = (
+    type: PaymentMethodType,
+    provider: string,
+    accountNumber: string,
+    holderName: string
+  ): boolean => {
+    const cleaned = accountNumber.trim();
+    if (provider.trim().length < 2 || cleaned.length < 6 || holderName.trim().length < 2) {
+      showToast('Lengkapi nama penyedia, nomor rekening/HP minimal 6 digit, dan nama pemilik.');
+      return false;
+    }
+    const last4 = cleaned.slice(-4);
+    const label = type === 'ewallet' && cleaned.length >= 8
+      ? `${cleaned.slice(0, 4)}-••••-${last4}`
+      : `•••• ${last4}`;
+    const accents: PaymentMethodItem['accent'][] = ['lime', 'mint', 'violet', 'yellow'];
+    setPaymentMethods((prev) => [
+      ...prev,
+      {
+        id: `pm-ortu-${Date.now()}`,
+        owner: 'ortu',
+        type,
+        provider: provider.trim(),
+        accountLabel: label,
+        holderName: holderName.trim(),
+        accent: accents[prev.length % accents.length],
+        isDefault: false,
+        enabled: true,
+      },
+    ]);
+    showToast(`${provider.trim()} berhasil ditambahkan ke Metode Pembayaran!`);
+    return true;
+  };
+
+  const removeParentPaymentMethod = (id: string) => {
+    const target = paymentMethods.find((m) => m.id === id && m.owner === 'ortu');
+    if (!target) return;
+    if (target.isDefault) {
+      showToast('Metode utama tidak dapat dihapus. Pilih metode utama lain dulu.');
+      return;
+    }
+    setPaymentMethods((prev) => prev.filter((m) => m.id !== id));
+    showToast(`${target.provider} dihapus dari daftar.`);
+  };
+
   const updateLimits = (childId: ChildId, patch: Partial<ChildLimits>) => {
     setChildrenMap((prev) => ({
       ...prev,
@@ -661,6 +753,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setGoals(structuredClone(INITIAL_GOALS));
     setRequests(structuredClone(INITIAL_REQUESTS));
     setParentTopUps(structuredClone(INITIAL_PARENT_TOPUPS));
+    setPaymentMethods(structuredClone(INITIAL_PAYMENT_METHODS));
     setActiveAnakId('raka');
     setSelectedChildId('raka');
     setActiveTxId('tx2');
@@ -697,6 +790,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       goals,
       requests,
       parentTopUps,
+      paymentMethods,
       lastAction,
       pendingPinReqId,
       setPendingPinReqId,
@@ -717,6 +811,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       rejectRequest,
       sendAllowance,
       topUpParentBalance,
+      setDefaultPaymentMethod,
+      togglePaymentMethod,
+      addParentPaymentMethod,
+      removeParentPaymentMethod,
       updateLimits,
       toggleAnakSetting,
       markTxNormal,
@@ -736,6 +834,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       goals,
       requests,
       parentTopUps,
+      paymentMethods,
       lastAction,
       pendingPinReqId,
       receiptModalTxId,

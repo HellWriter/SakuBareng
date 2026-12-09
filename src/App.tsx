@@ -44,6 +44,7 @@ const SCREEN_GROUPS: {
       { id: 'A11', name: 'Tujuan Baru' },
       { id: 'A12', name: 'Minta Uang' },
       { id: 'A13', name: 'Terkirim' },
+      { id: 'A15', name: 'Metode Bayar' },
     ],
   },
   {
@@ -60,6 +61,7 @@ const SCREEN_GROUPS: {
       { id: 'B8', name: 'Tolak' },
       { id: 'B9', name: 'Atur Limit' },
       { id: 'B10', name: 'Top-Up Saldo' },
+      { id: 'B11', name: 'Metode Bayar' },
     ],
   },
 ];

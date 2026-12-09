@@ -7,6 +7,7 @@ import {
   Copy,
   CreditCard,
   Info,
+  Landmark,
   LogOut,
   Plus,
   PlusCircle,
@@ -14,6 +15,7 @@ import {
   Send,
   ShieldAlert,
   Store,
+  Trash2,
   Wallet,
   X,
 } from 'lucide-react';
@@ -35,7 +37,7 @@ import {
 } from '../../components/neo';
 import { useApp } from '../../state/AppContext';
 import { formatChartK, formatRp } from '../../state/mockData';
-import { ChildId, ChildLimits, ParentTopUpCategory } from '../../types/sakubareng';
+import { ChildId, ChildLimits, ParentTopUpCategory, PaymentMethodType } from '../../types/sakubareng';
 
 const DAYS = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
 
@@ -71,6 +73,7 @@ export const OrtuScreens: React.FC = () => {
     transactions,
     requests,
     parentTopUps,
+    paymentMethods,
     activeTxId,
     setActiveTxId,
     activeRequestId,
@@ -80,6 +83,10 @@ export const OrtuScreens: React.FC = () => {
     rejectRequest,
     sendAllowance,
     topUpParentBalance,
+    setDefaultPaymentMethod,
+    togglePaymentMethod,
+    addParentPaymentMethod,
+    removeParentPaymentMethod,
     updateLimits,
     markTxNormal,
     setLogoutConfirmOpen,
@@ -107,6 +114,16 @@ export const OrtuScreens: React.FC = () => {
   const [topUpStage, setTopUpStage] = useState<'form' | 'verify' | 'success'>('form');
   const [topUpCode, setTopUpCode] = useState('8801081234567890');
   const [isVerifyingTopUp, setIsVerifyingTopUp] = useState(false);
+
+  // Payment Methods (B11) add form state
+  const [showAddMethod, setShowAddMethod] = useState(false);
+  const [newPmType, setNewPmType] = useState<PaymentMethodType>('bank');
+  const [newPmProvider, setNewPmProvider] = useState('Bank BNI');
+  const [newPmNumber, setNewPmNumber] = useState('');
+  const [newPmHolder, setNewPmHolder] = useState(family.parentName);
+
+  const ortuMethods = paymentMethods.filter((m) => m.owner === 'ortu');
+  const defaultOrtuMethod = ortuMethods.find((m) => m.isDefault) || ortuMethods[0];
 
   // Local draft state for B9 Pengaturan Limit so changes only commit on "Simpan Perubahan"
   const [draftLimits, setDraftLimits] = useState<ChildLimits>(() => ({ ...child.limits }));
@@ -231,7 +248,7 @@ export const OrtuScreens: React.FC = () => {
                   Saldo Utama Orang Tua
                 </div>
                 <div className="truncate" style={{ fontSize: '11.5px', fontWeight: 700, marginTop: '2px' }}>
-                  Dompet Wali • BCA •••• 4821
+                  Dompet Wali • {defaultOrtuMethod ? `${defaultOrtuMethod.provider} ${defaultOrtuMethod.accountLabel}` : 'Belum dipilih'}
                 </div>
               </div>
               <NeoBadge color="white">Aktif</NeoBadge>
@@ -899,6 +916,42 @@ export const OrtuScreens: React.FC = () => {
             </NeoButton>
           </NeoCard>
 
+          <NeoCard
+            variant="surface"
+            padding="16px"
+            onClick={() => go('B11')}
+            style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
+              <span
+                style={{
+                  width: '40px',
+                  height: '40px',
+                  borderRadius: '12px',
+                  border: '2px solid #000',
+                  background: 'var(--neo-lime)',
+                  display: 'grid',
+                  placeItems: 'center',
+                  flexShrink: 0,
+                }}
+              >
+                <CreditCard size={18} strokeWidth={2.5} />
+              </span>
+              <div style={{ minWidth: 0 }}>
+                <strong className="truncate" style={{ display: 'block', fontSize: '13.5px', fontWeight: 900 }}>
+                  Metode Pembayaran Anda
+                </strong>
+                <div className="truncate" style={{ fontSize: '11.5px', fontWeight: 600, color: 'var(--neo-muted)' }}>
+                  {defaultOrtuMethod ? `Utama: ${defaultOrtuMethod.provider} ${defaultOrtuMethod.accountLabel}` : 'Kelola rekening & e-wallet'}
+                </div>
+              </div>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+              <NeoBadge color="mint">{ortuMethods.length}</NeoBadge>
+              <ChevronRight size={16} strokeWidth={2.75} />
+            </div>
+          </NeoCard>
+
           <NeoCard variant="surface" padding="16px" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
             <strong style={{ fontSize: '13.5px', fontWeight: 900 }}>Keamanan & Notifikasi</strong>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
@@ -960,7 +1013,7 @@ export const OrtuScreens: React.FC = () => {
                   Saldo Utama Orang Tua
                 </div>
                 <div className="truncate" style={{ fontSize: '11.5px', fontWeight: 700, marginTop: '2px' }}>
-                  Dompet Wali • BCA •••• 4821
+                  Dompet Wali • {defaultOrtuMethod ? `${defaultOrtuMethod.provider} ${defaultOrtuMethod.accountLabel}` : 'Belum dipilih'}
                 </div>
               </div>
               <NeoBadge color="white">Aktif</NeoBadge>
@@ -1530,6 +1583,219 @@ export const OrtuScreens: React.FC = () => {
           <NeoButton variant="primary" disabled={invalidTopUp} onClick={handleStartVerify}>
             Lanjut ke Pembayaran • {formatRp(totalPay)}
           </NeoButton>
+        </div>
+      </div>
+    );
+  }
+
+  if (screen === 'B11') {
+    const providerChoices: Record<PaymentMethodType, string[]> = {
+      bank: ['Bank BNI', 'Bank BSI', 'Bank CIMB', 'SeaBank'],
+      ewallet: ['OVO', 'DANA', 'ShopeePay'],
+      card: ['Kartu Debit BCA', 'Kartu Debit Mandiri', 'Kartu Kredit Visa'],
+      qris: ['QRIS'],
+      wallet: ['Saldo Utama'],
+    };
+
+    return (
+      <div className="neo-screen">
+        <NeoHeader
+          title="Metode Pembayaran"
+          subtitle="Sumber dana Anda & kontrol bayar anak"
+          backTo="B1"
+          rightSlot={
+            <NeoButton
+              variant="lime"
+              size="sm"
+              fullWidth={false}
+              icon={<Plus size={15} strokeWidth={2.75} />}
+              onClick={() => setShowAddMethod((prev) => !prev)}
+            >
+              {showAddMethod ? 'Tutup' : 'Tambah'}
+            </NeoButton>
+          }
+        />
+        <div className="neo-scroll-body">
+          {showAddMethod && (
+            <NeoCard variant="yellow" padding="16px" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              <strong style={{ fontSize: '14px', fontWeight: 900 }}>Tambah Sumber Dana Baru</strong>
+              <NeoQuickChips<PaymentMethodType>
+                compact
+                ariaLabel="Jenis sumber dana"
+                options={[
+                  { label: 'Rekening Bank', value: 'bank' },
+                  { label: 'E-Wallet', value: 'ewallet' },
+                  { label: 'Kartu Debit/Kredit', value: 'card' },
+                ]}
+                selected={newPmType}
+                onSelect={(t) => {
+                  setNewPmType(t);
+                  setNewPmProvider(providerChoices[t][0]);
+                }}
+              />
+              <NeoQuickChips
+                compact
+                ariaLabel="Pilih penyedia metode pembayaran"
+                options={providerChoices[newPmType].map((p) => ({ label: p, value: p }))}
+                selected={newPmProvider}
+                onSelect={setNewPmProvider}
+              />
+              <NeoInput
+                label={newPmType === 'ewallet' ? 'Nomor HP Terdaftar' : 'Nomor Rekening / Kartu'}
+                inputMode="numeric"
+                placeholder={newPmType === 'ewallet' ? 'Contoh: 081234567890' : 'Contoh: 140009876543'}
+                value={newPmNumber}
+                onChange={(e) => setNewPmNumber(e.target.value)}
+              />
+              <NeoInput
+                label="Nama Pemilik Rekening"
+                value={newPmHolder}
+                onChange={(e) => setNewPmHolder(e.target.value)}
+              />
+              <NeoButton
+                variant="primary"
+                size="sm"
+                icon={<Check size={16} strokeWidth={3} />}
+                onClick={() => {
+                  const ok = addParentPaymentMethod(newPmType, newPmProvider, newPmNumber, newPmHolder);
+                  if (ok) {
+                    setNewPmNumber('');
+                    setShowAddMethod(false);
+                  }
+                }}
+              >
+                Simpan Sumber Dana
+              </NeoButton>
+            </NeoCard>
+          )}
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            <strong style={{ fontSize: '13.5px', fontWeight: 900 }}>Sumber Dana Orang Tua ({ortuMethods.length})</strong>
+            {ortuMethods.map((m) => (
+              <NeoCard
+                key={m.id}
+                variant={m.isDefault ? 'lime' : 'surface'}
+                padding="16px"
+                style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                  <span
+                    style={{
+                      width: '40px',
+                      height: '40px',
+                      borderRadius: '12px',
+                      border: '2px solid #000',
+                      background: m.isDefault ? '#FFFFFF' : `var(--neo-${m.accent})`,
+                      display: 'grid',
+                      placeItems: 'center',
+                      flexShrink: 0,
+                    }}
+                  >
+                    {m.type === 'bank' ? (
+                      <Landmark size={18} strokeWidth={2.5} />
+                    ) : m.type === 'ewallet' ? (
+                      <Wallet size={18} strokeWidth={2.5} />
+                    ) : (
+                      <CreditCard size={18} strokeWidth={2.5} />
+                    )}
+                  </span>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <strong className="truncate" style={{ display: 'block', fontSize: '14px', fontWeight: 900 }}>
+                      {m.provider}
+                    </strong>
+                    <div className="truncate" style={{ fontSize: '11.5px', fontWeight: 700, color: 'var(--neo-muted)' }}>
+                      {m.accountLabel} • {m.holderName}
+                    </div>
+                  </div>
+                  <NeoToggle
+                    checked={m.enabled}
+                    onChange={() => togglePaymentMethod(m.id)}
+                    ariaLabel={`Aktifkan ${m.provider}`}
+                  />
+                </div>
+
+                <hr className="neo-divider" />
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                  {m.isDefault ? (
+                    <NeoBadge color="black">Sumber Dana Utama</NeoBadge>
+                  ) : (
+                    <NeoButton
+                      variant="secondary"
+                      size="sm"
+                      fullWidth={false}
+                      disabled={!m.enabled}
+                      onClick={() => setDefaultPaymentMethod(m.id)}
+                    >
+                      Jadikan Utama
+                    </NeoButton>
+                  )}
+                  {!m.isDefault && (
+                    <button
+                      type="button"
+                      aria-label={`Hapus ${m.provider}`}
+                      onClick={() => removeParentPaymentMethod(m.id)}
+                      className="neo-pressable"
+                      style={{
+                        width: '44px',
+                        height: '44px',
+                        borderRadius: '12px',
+                        border: '2px solid #000',
+                        background: '#FFFFFF',
+                        display: 'grid',
+                        placeItems: 'center',
+                        flexShrink: 0,
+                      }}
+                    >
+                      <Trash2 size={17} strokeWidth={2.5} />
+                    </button>
+                  )}
+                </div>
+              </NeoCard>
+            ))}
+          </div>
+
+          {/* Kontrol Metode Pembayaran Anak */}
+          <NeoCard variant="surface" padding="16px" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+              <strong style={{ fontSize: '13.5px', fontWeight: 900 }}>Kontrol Metode Bayar Anak</strong>
+              <NeoBadge color="violet">{child.name}</NeoBadge>
+            </div>
+            <ChildSwitcher />
+            <hr className="neo-divider" />
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontSize: '12.5px', fontWeight: 800 }}>Pembayaran QRIS Merchant</div>
+                <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--neo-muted)' }}>
+                  Izinkan {child.name} memindai & membayar QRIS
+                </div>
+              </div>
+              <NeoToggle
+                checked={child.limits.allowQris}
+                onChange={() => {
+                  updateLimits(selectedChildId, { allowQris: !child.limits.allowQris });
+                  showToast(`QRIS untuk ${child.name} ${!child.limits.allowQris ? 'diaktifkan' : 'dinonaktifkan'}`);
+                }}
+                ariaLabel={`Izinkan QRIS untuk ${child.name}`}
+              />
+            </div>
+            <hr className="neo-divider" />
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontSize: '12.5px', fontWeight: 800 }}>Transfer ke Rekening Bank</div>
+                <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--neo-muted)' }}>
+                  Izinkan {child.name} mengirim dana ke bank eksternal
+                </div>
+              </div>
+              <NeoToggle
+                checked={child.limits.allowBankTransfer}
+                onChange={() => {
+                  updateLimits(selectedChildId, { allowBankTransfer: !child.limits.allowBankTransfer });
+                  showToast(`Transfer Bank untuk ${child.name} ${!child.limits.allowBankTransfer ? 'diaktifkan' : 'dinonaktifkan'}`);
+                }}
+                ariaLabel={`Izinkan Transfer Bank untuk ${child.name}`}
+              />
+            </div>
+          </NeoCard>
         </div>
       </div>
     );

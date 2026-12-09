@@ -66,6 +66,23 @@ export interface ChildLimits {
   requireReceipt: boolean;
   notifyEveryTx: boolean;
   blockLateReceipt: boolean;
+  allowQris: boolean;
+  allowBankTransfer: boolean;
+}
+
+export type PaymentMethodType = 'bank' | 'ewallet' | 'card' | 'qris' | 'wallet';
+
+export interface PaymentMethodItem {
+  id: string;
+  owner: 'ortu' | 'anak';
+  type: PaymentMethodType;
+  provider: string;
+  accountLabel: string;
+  holderName: string;
+  accent: 'lime' | 'mint' | 'violet' | 'yellow' | 'magenta';
+  isDefault: boolean;
+  enabled: boolean;
+  parentControlled?: boolean;
 }
 
 export interface ChildProfile {
