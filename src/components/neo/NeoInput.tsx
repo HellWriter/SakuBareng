@@ -170,6 +170,7 @@ export const NeoTextarea: React.FC<NeoTextareaProps> = ({ label, style, ...rest 
 interface QuickChipOption<T extends string | number> {
   label: string;
   value: T;
+  icon?: React.ReactNode;
 }
 
 interface NeoQuickChipsProps<T extends string | number> {
@@ -218,9 +219,11 @@ export function NeoQuickChips<T extends string | number>({
               display: 'inline-flex',
               alignItems: 'center',
               justifyContent: 'center',
+              gap: '6px',
             }}
           >
-            {opt.label}
+            {opt.icon}
+            <span>{opt.label}</span>
           </button>
         );
       })}

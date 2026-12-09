@@ -19,6 +19,7 @@ import {
   Upload,
 } from 'lucide-react';
 import {
+  BrandLogo,
   NeoBadge,
   NeoBottomNav,
   NeoButton,
@@ -36,6 +37,7 @@ import {
   NeoToggle,
   TIME_RANGE_OPTIONS,
   filterOutflowsByRange,
+  resolveBrandKey,
   summarizeCategories,
 } from '../../components/neo';
 import { useApp } from '../../state/AppContext';
@@ -368,20 +370,24 @@ export const AnakScreens: React.FC = () => {
                   onClick={() => handleTxTap(tx.id, tx.amount < 0, tx.hasReceipt)}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                    <span
-                      style={{
-                        width: '40px',
-                        height: '40px',
-                        borderRadius: '12px',
-                        border: 'var(--border-ctl)',
-                        background: isIn ? 'var(--neo-lime)' : tx.hasReceipt ? 'var(--neo-grey)' : 'var(--neo-yellow)',
-                        display: 'grid',
-                        placeItems: 'center',
-                        flexShrink: 0,
-                      }}
-                    >
-                      {isIn ? <ArrowDownLeft size={18} strokeWidth={2.5} /> : <ArrowUpRight size={18} strokeWidth={2.5} />}
-                    </span>
+                    {resolveBrandKey(tx.title) ? (
+                      <BrandLogo name={tx.title} size="md" />
+                    ) : (
+                      <span
+                        style={{
+                          width: '40px',
+                          height: '40px',
+                          borderRadius: '12px',
+                          border: 'var(--border-ctl)',
+                          background: isIn ? 'var(--neo-lime)' : tx.hasReceipt ? 'var(--neo-grey)' : 'var(--neo-yellow)',
+                          display: 'grid',
+                          placeItems: 'center',
+                          flexShrink: 0,
+                        }}
+                      >
+                        {isIn ? <ArrowDownLeft size={18} strokeWidth={2.5} /> : <ArrowUpRight size={18} strokeWidth={2.5} />}
+                      </span>
+                    )}
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div className="truncate" style={{ fontSize: '13.5px', fontWeight: 800 }}>
                         {tx.title}
@@ -466,20 +472,24 @@ export const AnakScreens: React.FC = () => {
                     onClick={() => handleTxTap(tx.id, tx.amount < 0, tx.hasReceipt)}
                   >
                     <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                      <span
-                        style={{
-                          width: '40px',
-                          height: '40px',
-                          borderRadius: '12px',
-                          border: 'var(--border-ctl)',
-                          background: isIn ? 'var(--neo-lime)' : tx.hasReceipt ? 'var(--neo-grey)' : 'var(--neo-yellow)',
-                          display: 'grid',
-                          placeItems: 'center',
-                          flexShrink: 0,
-                        }}
-                      >
-                        <Receipt size={18} strokeWidth={2.5} />
-                      </span>
+                      {resolveBrandKey(tx.title) ? (
+                        <BrandLogo name={tx.title} size="md" />
+                      ) : (
+                        <span
+                          style={{
+                            width: '40px',
+                            height: '40px',
+                            borderRadius: '12px',
+                            border: 'var(--border-ctl)',
+                            background: isIn ? 'var(--neo-lime)' : tx.hasReceipt ? 'var(--neo-grey)' : 'var(--neo-yellow)',
+                            display: 'grid',
+                            placeItems: 'center',
+                            flexShrink: 0,
+                          }}
+                        >
+                          <Receipt size={18} strokeWidth={2.5} />
+                        </span>
+                      )}
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div className="truncate" style={{ fontSize: '13.5px', fontWeight: 800 }}>
                           {tx.title}
@@ -759,7 +769,10 @@ export const AnakScreens: React.FC = () => {
 
               <NeoCard variant="surface" padding="16px" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-                  <strong style={{ fontSize: '14px', fontWeight: 900 }}>Detail Pembayaran</strong>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <BrandLogo name="QRIS" size="sm" />
+                    <strong style={{ fontSize: '14px', fontWeight: 900 }}>Detail Pembayaran</strong>
+                  </div>
                   <NeoBadge color="lime">Terverifikasi</NeoBadge>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12.5px' }}>
@@ -820,7 +833,10 @@ export const AnakScreens: React.FC = () => {
               {/* QRIS Tampil (Customer-Presented QR & 1D Cashier Barcode) */}
               <NeoCard variant="surface" padding="16px" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', gap: '8px' }}>
-                  <strong style={{ fontSize: '13.5px', fontWeight: 900 }}>Kode Bayar Kasir Kamu</strong>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <BrandLogo name="QRIS" size="sm" />
+                    <strong style={{ fontSize: '13.5px', fontWeight: 900 }}>Kode Bayar Kasir Kamu</strong>
+                  </div>
                   <NeoBadge color="yellow">
                     <Clock size={12} strokeWidth={2.75} />
                     <span>{cpmCountdown}</span>
@@ -912,9 +928,9 @@ export const AnakScreens: React.FC = () => {
                   compact
                   ariaLabel="Pilih gerai kasir"
                   options={[
-                    { label: 'Indomaret', value: 'Indomaret' },
-                    { label: 'Alfamart', value: 'Alfamart' },
-                    { label: 'Koperasi Kampus', value: 'Koperasi Kampus' },
+                    { label: 'Indomaret', value: 'Indomaret', icon: <BrandLogo name="Indomaret" size="sm" /> },
+                    { label: 'Alfamart', value: 'Alfamart', icon: <BrandLogo name="Alfamart" size="sm" /> },
+                    { label: 'Koperasi Kampus', value: 'Koperasi Kampus', icon: <BrandLogo name="Koperasi Kampus" size="sm" /> },
                   ]}
                   selected={cpmMerchant}
                   onSelect={setCpmMerchant}
@@ -1164,20 +1180,20 @@ export const AnakScreens: React.FC = () => {
           ) : (
             <NeoCard variant="surface" padding="16px" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-                <strong style={{ fontSize: '13.5px', fontWeight: 900 }}>Rekening Bank Tujuan</strong>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <BrandLogo name={bankName} size="sm" />
+                  <strong style={{ fontSize: '13.5px', fontWeight: 900 }}>Rekening Bank Tujuan</strong>
+                </div>
                 {bankVerified && <NeoBadge color="lime">Rekening terverifikasi</NeoBadge>}
               </div>
               <NeoQuickChips
                 compact
                 ariaLabel="Pilih bank tujuan"
-                options={[
-                  { label: 'BCA', value: 'BCA' },
-                  { label: 'Mandiri', value: 'Mandiri' },
-                  { label: 'BRI', value: 'BRI' },
-                  { label: 'BNI', value: 'BNI' },
-                  { label: 'BSI', value: 'BSI' },
-                  { label: 'SeaBank', value: 'SeaBank' },
-                ]}
+                options={['BCA', 'Mandiri', 'BRI', 'BNI', 'BSI', 'SeaBank'].map((b) => ({
+                  label: b,
+                  value: b,
+                  icon: <BrandLogo name={b} size="sm" />,
+                }))}
                 selected={bankName}
                 onSelect={(b) => {
                   setBankName(b);
@@ -1531,10 +1547,18 @@ export const AnakScreens: React.FC = () => {
             rightSlot={<NeoBadge color="lime">Gratis Admin</NeoBadge>}
           />
           <div className="neo-scroll-body">
-            <NeoCard variant="violet" padding="16px" style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-              <span style={{ fontSize: '11.5px', fontWeight: 800, textTransform: 'uppercase' }}>
-                Total Pembayaran VA
-              </span>
+            <NeoCard variant="violet" padding="16px" style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <BrandLogo name={vaService} size="md" />
+                <div style={{ minWidth: 0 }}>
+                  <span style={{ fontSize: '11.5px', fontWeight: 800, textTransform: 'uppercase', display: 'block' }}>
+                    Total Pembayaran VA
+                  </span>
+                  <span className="truncate" style={{ fontSize: '12px', fontWeight: 700, display: 'block' }}>
+                    {vaService} • {vaDesc.trim() || 'Pembayaran layanan digital'}
+                  </span>
+                </div>
+              </div>
               <div
                 className="tabular-nums"
                 style={{
@@ -1546,21 +1570,24 @@ export const AnakScreens: React.FC = () => {
               >
                 {formatRp(vaAmount)}
               </div>
-              <span style={{ fontSize: '12px', fontWeight: 700 }}>
-                {vaService} • {vaDesc.trim() || 'Pembayaran layanan digital'}
-              </span>
             </NeoCard>
 
             <NeoCard variant="surface" padding="16px" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
               <strong style={{ fontSize: '13.5px', fontWeight: 900 }}>Rincian Virtual Account</strong>
-              <div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', fontSize: '12.5px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', fontSize: '12.5px' }}>
                 <span style={{ color: 'var(--neo-muted)', fontWeight: 600 }}>Layanan / E-Commerce</span>
-                <strong>{vaService}</strong>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                  <BrandLogo name={vaService} size="sm" />
+                  <strong>{vaService}</strong>
+                </span>
               </div>
               <hr className="neo-divider" />
-              <div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', fontSize: '12.5px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', fontSize: '12.5px' }}>
                 <span style={{ color: 'var(--neo-muted)', fontWeight: 600 }}>Penyedia VA</span>
-                <strong>{vaBank}</strong>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                  <BrandLogo name={vaBank} size="sm" />
+                  <strong>{vaBank}</strong>
+                </span>
               </div>
               <hr className="neo-divider" />
               <div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', fontSize: '12.5px' }}>
@@ -1619,13 +1646,11 @@ export const AnakScreens: React.FC = () => {
             <NeoQuickChips
               compact
               ariaLabel="Pilih layanan pembayaran VA"
-              options={[
-                { label: 'Shopee', value: 'Shopee' },
-                { label: 'Traveloka', value: 'Traveloka' },
-                { label: 'Tokopedia', value: 'Tokopedia' },
-                { label: 'Top-Up Game', value: 'Top-Up Game' },
-                { label: 'Tagihan Kampus', value: 'Tagihan Kampus' },
-              ]}
+              options={['Shopee', 'Traveloka', 'Tokopedia', 'Top-Up Game', 'Tagihan Kampus'].map((srv) => ({
+                label: srv,
+                value: srv,
+                icon: <BrandLogo name={srv} size="sm" />,
+              }))}
               selected={vaService}
               onSelect={(srv) => {
                 setVaService(srv);
@@ -1643,12 +1668,11 @@ export const AnakScreens: React.FC = () => {
             <NeoQuickChips
               compact
               ariaLabel="Pilih bank penyedia VA"
-              options={[
-                { label: 'BCA VA', value: 'BCA VA' },
-                { label: 'Mandiri VA', value: 'Mandiri VA' },
-                { label: 'BRI VA', value: 'BRI VA' },
-                { label: 'BNI VA', value: 'BNI VA' },
-              ]}
+              options={['BCA VA', 'Mandiri VA', 'BRI VA', 'BNI VA'].map((b) => ({
+                label: b,
+                value: b,
+                icon: <BrandLogo name={b} size="sm" />,
+              }))}
               selected={vaBank}
               onSelect={setVaBank}
             />

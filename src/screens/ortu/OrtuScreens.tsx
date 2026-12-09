@@ -1,25 +1,23 @@
 import React, { useEffect, useState } from 'react';
 import {
-  ArrowDownLeft,
   Check,
   ChevronRight,
   Clock,
   Copy,
   CreditCard,
   Info,
-  Landmark,
   LogOut,
   Plus,
   PlusCircle,
   Receipt,
   Send,
   ShieldAlert,
-  Store,
   Trash2,
   Wallet,
   X,
 } from 'lucide-react';
 import {
+  BrandLogo,
   NeoBadge,
   NeoBottomNav,
   NeoButton,
@@ -39,6 +37,7 @@ import {
   NeoToggle,
   TIME_RANGE_OPTIONS,
   filterOutflowsByRange,
+  resolveBrandKey,
   summarizeCategories,
 } from '../../components/neo';
 import { useApp } from '../../state/AppContext';
@@ -229,8 +228,11 @@ export const OrtuScreens: React.FC = () => {
                 <div style={{ fontSize: '11.5px', fontWeight: 800, letterSpacing: '0.03em', textTransform: 'uppercase' }}>
                   Saldo Utama Orang Tua
                 </div>
-                <div className="truncate" style={{ fontSize: '11.5px', fontWeight: 700, marginTop: '2px' }}>
-                  Dompet Wali • {defaultOrtuMethod ? `${defaultOrtuMethod.provider} ${defaultOrtuMethod.accountLabel}` : 'Belum dipilih'}
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '4px', minWidth: 0 }}>
+                  {defaultOrtuMethod && <BrandLogo name={defaultOrtuMethod.provider} size="sm" />}
+                  <span className="truncate" style={{ fontSize: '11.5px', fontWeight: 700 }}>
+                    Dompet Wali • {defaultOrtuMethod ? `${defaultOrtuMethod.provider} ${defaultOrtuMethod.accountLabel}` : 'Belum dipilih'}
+                  </span>
                 </div>
               </div>
               <NeoBadge color="white">Aktif</NeoBadge>
@@ -646,20 +648,24 @@ export const OrtuScreens: React.FC = () => {
                   }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                    <span
-                      style={{
-                        width: '40px',
-                        height: '40px',
-                        borderRadius: '12px',
-                        border: 'var(--border-ctl)',
-                        background: tx.hasReceipt ? 'var(--neo-lime)' : 'var(--neo-yellow)',
-                        display: 'grid',
-                        placeItems: 'center',
-                        flexShrink: 0,
-                      }}
-                    >
-                      <Receipt size={18} strokeWidth={2.5} />
-                    </span>
+                    {resolveBrandKey(tx.title) ? (
+                      <BrandLogo name={tx.title} size="md" />
+                    ) : (
+                      <span
+                        style={{
+                          width: '40px',
+                          height: '40px',
+                          borderRadius: '12px',
+                          border: 'var(--border-ctl)',
+                          background: tx.hasReceipt ? 'var(--neo-lime)' : 'var(--neo-yellow)',
+                          display: 'grid',
+                          placeItems: 'center',
+                          flexShrink: 0,
+                        }}
+                      >
+                        <Receipt size={18} strokeWidth={2.5} />
+                      </span>
+                    )}
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div className="truncate" style={{ fontSize: '13.5px', fontWeight: 800 }}>
                         {tx.title}
@@ -878,20 +884,24 @@ export const OrtuScreens: React.FC = () => {
             style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
-              <span
-                style={{
-                  width: '40px',
-                  height: '40px',
-                  borderRadius: '12px',
-                  border: '2px solid #000',
-                  background: 'var(--neo-lime)',
-                  display: 'grid',
-                  placeItems: 'center',
-                  flexShrink: 0,
-                }}
-              >
-                <CreditCard size={18} strokeWidth={2.5} />
-              </span>
+              {defaultOrtuMethod ? (
+                <BrandLogo name={defaultOrtuMethod.provider} size="md" />
+              ) : (
+                <span
+                  style={{
+                    width: '40px',
+                    height: '40px',
+                    borderRadius: '12px',
+                    border: '2px solid #000',
+                    background: 'var(--neo-lime)',
+                    display: 'grid',
+                    placeItems: 'center',
+                    flexShrink: 0,
+                  }}
+                >
+                  <CreditCard size={18} strokeWidth={2.5} />
+                </span>
+              )}
               <div style={{ minWidth: 0 }}>
                 <strong className="truncate" style={{ display: 'block', fontSize: '13.5px', fontWeight: 900 }}>
                   Metode Pembayaran Anda
@@ -1294,7 +1304,12 @@ export const OrtuScreens: React.FC = () => {
           <div className="neo-scroll-body">
             <NeoCard variant="yellow" padding="16px" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-                <span style={{ fontSize: '12px', fontWeight: 800 }}>Kode Bayar / Virtual Account</span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+                  <BrandLogo name={selectedMethod.label} size="sm" />
+                  <span className="truncate" style={{ fontSize: '12px', fontWeight: 800 }}>
+                    {selectedMethod.label}
+                  </span>
+                </div>
                 <NeoBadge color="white">{selectedMethod.category}</NeoBadge>
               </div>
               <div
@@ -1441,24 +1456,7 @@ export const OrtuScreens: React.FC = () => {
                   onClick={() => setTopUpMethodId(m.id)}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                    <span
-                      style={{
-                        width: '40px',
-                        height: '40px',
-                        borderRadius: '12px',
-                        border: '2px solid #000',
-                        background: active ? '#FFFFFF' : m.accent,
-                        display: 'grid',
-                        placeItems: 'center',
-                        flexShrink: 0,
-                      }}
-                    >
-                      {m.category === 'Agen / Minimarket' ? (
-                        <Store size={18} strokeWidth={2.5} />
-                      ) : (
-                        <CreditCard size={18} strokeWidth={2.5} />
-                      )}
-                    </span>
+                    <BrandLogo name={m.label} size="md" />
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <strong className="truncate" style={{ display: 'block', fontSize: '13.5px' }}>
                         {m.label}
@@ -1483,7 +1481,7 @@ export const OrtuScreens: React.FC = () => {
                 {idx > 0 && <hr className="neo-divider" />}
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
-                    <ArrowDownLeft size={16} strokeWidth={2.75} style={{ flexShrink: 0 }} />
+                    <BrandLogo name={tu.methodLabel} size="sm" />
                     <div style={{ minWidth: 0 }}>
                       <div className="truncate" style={{ fontSize: '12.5px', fontWeight: 800 }}>
                         {tu.methodLabel}
@@ -1561,7 +1559,11 @@ export const OrtuScreens: React.FC = () => {
               <NeoQuickChips
                 compact
                 ariaLabel="Pilih penyedia metode pembayaran"
-                options={providerChoices[newPmType].map((p) => ({ label: p, value: p }))}
+                options={providerChoices[newPmType].map((p) => ({
+                  label: p,
+                  value: p,
+                  icon: <BrandLogo name={p} size="sm" />,
+                }))}
                 selected={newPmProvider}
                 onSelect={setNewPmProvider}
               />
@@ -1604,26 +1606,7 @@ export const OrtuScreens: React.FC = () => {
                 style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                  <span
-                    style={{
-                      width: '40px',
-                      height: '40px',
-                      borderRadius: '12px',
-                      border: '2px solid #000',
-                      background: m.isDefault ? '#FFFFFF' : `var(--neo-${m.accent})`,
-                      display: 'grid',
-                      placeItems: 'center',
-                      flexShrink: 0,
-                    }}
-                  >
-                    {m.type === 'bank' ? (
-                      <Landmark size={18} strokeWidth={2.5} />
-                    ) : m.type === 'ewallet' ? (
-                      <Wallet size={18} strokeWidth={2.5} />
-                    ) : (
-                      <CreditCard size={18} strokeWidth={2.5} />
-                    )}
-                  </span>
+                  <BrandLogo name={m.provider} size="md" />
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <strong className="truncate" style={{ display: 'block', fontSize: '14px', fontWeight: 900 }}>
                       {m.provider}
