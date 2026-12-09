@@ -44,6 +44,7 @@ const SCREEN_GROUPS: {
       { id: 'A11', name: 'Tujuan Baru' },
       { id: 'A12', name: 'Minta Uang' },
       { id: 'A13', name: 'Terkirim' },
+      { id: 'A14', name: 'Statistik' },
       { id: 'A15', name: 'Metode Bayar' },
     ],
   },
@@ -62,6 +63,7 @@ const SCREEN_GROUPS: {
       { id: 'B9', name: 'Atur Limit' },
       { id: 'B10', name: 'Top-Up Saldo' },
       { id: 'B11', name: 'Metode Bayar' },
+      { id: 'B12', name: 'Statistik' },
     ],
   },
 ];
@@ -155,7 +157,7 @@ const PrototypeShell: React.FC = () => {
               Panel QA & Navigasi Layar
             </div>
           </div>
-          <NeoSplitBadge left="30" right="LAYAR" color="lime" />
+          <NeoSplitBadge left="35" right="LAYAR" color="lime" />
         </div>
 
         {/* Role Quick Jump */}

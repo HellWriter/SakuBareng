@@ -10,6 +10,8 @@ export type TxCategory = 'Makan & Minum' | 'Pendidikan' | 'Transfer' | 'Uang Sak
 export type RequestCategory = 'Pendidikan' | 'Darurat' | 'Lainnya';
 export type RequestStatus = 'Menunggu' | 'Disetujui' | 'Ditolak';
 
+export type TimeRangePreset = '1D' | '1W' | '1M' | '1Y' | 'CUSTOM';
+
 export interface ReceiptItem {
   name: string;
   qty: number;
@@ -24,6 +26,7 @@ export interface Transaction {
   amount: number; // negative for outflow, positive for inflow
   category: TxCategory;
   timeLabel: string;
+  dateIso: string; // YYYY-MM-DD
   dayGroup: 'Hari ini' | 'Kemarin' | 'Minggu ini';
   method:
     | 'Pembayaran QRIS'

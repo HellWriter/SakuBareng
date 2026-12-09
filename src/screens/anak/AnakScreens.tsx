@@ -28,16 +28,21 @@ import {
   NeoCurrencyInput,
   NeoHeader,
   NeoInput,
+  NeoPieChart,
   NeoProgressBar,
   NeoQuickChips,
+  NeoSpendingChartCard,
   NeoSplitBadge,
   NeoStarburst,
   NeoTextarea,
   NeoToggle,
+  TIME_RANGE_OPTIONS,
+  filterOutflowsByRange,
+  summarizeCategories,
 } from '../../components/neo';
 import { useApp } from '../../state/AppContext';
-import { formatRb, formatRp } from '../../state/mockData';
-import { ChildId, RequestCategory } from '../../types/sakubareng';
+import { TODAY_ISO, formatRb, formatRp } from '../../state/mockData';
+import { ChildId, RequestCategory, TimeRangePreset, TxCategory } from '../../types/sakubareng';
 
 export const AnakScreens: React.FC = () => {
   const {
@@ -97,6 +102,11 @@ export const AnakScreens: React.FC = () => {
   const [reqReason, setReqReason] = useState('Beli buku Basis Data dan biaya print laporan');
   const [reqCategory, setReqCategory] = useState<RequestCategory>('Pendidikan');
   const [reqPhoto, setReqPhoto] = useState(false);
+
+  const [chartPreset, setChartPreset] = useState<TimeRangePreset>('1W');
+  const [customStart, setCustomStart] = useState('2026-11-15');
+  const [customEnd, setCustomEnd] = useState(TODAY_ISO);
+  const [pieCatFilter, setPieCatFilter] = useState<TxCategory | null>(null);
 
   const handleTxTap = (txId: string, isOutflow: boolean, hasReceipt: boolean) => {
     if (isOutflow && !hasReceipt) {
@@ -260,6 +270,24 @@ export const AnakScreens: React.FC = () => {
               </div>
             </NeoCard>
           )}
+
+          {/* Multi-Range Spending Chart Card */}
+          <NeoSpendingChartCard
+            transactions={transactions}
+            childId={activeAnakId}
+            title="Grafik Pengeluaran Kamu"
+            badgeText={child.name}
+            preset={chartPreset}
+            onPresetChange={setChartPreset}
+            customStart={customStart}
+            customEnd={customEnd}
+            onCustomStartChange={setCustomStart}
+            onCustomEndChange={setCustomEnd}
+            onOpenAnalytics={() => {
+              setPieCatFilter(null);
+              go('A14');
+            }}
+          />
 
           {/* Transaksi Terbaru Header with 44px touch target link */}
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', minHeight: '36px' }}>
@@ -1356,6 +1384,204 @@ export const AnakScreens: React.FC = () => {
                 </NeoCard>
               );
             })}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (screen === 'A14') {
+    const rangedOutflows = filterOutflowsByRange(
+      transactions,
+      activeAnakId,
+      chartPreset,
+      customStart,
+      customEnd
+    );
+    const totalOut = rangedOutflows.reduce((acc, t) => acc + Math.abs(t.amount), 0);
+    const avgOut = rangedOutflows.length > 0 ? Math.round(totalOut / rangedOutflows.length) : 0;
+    const pieData = summarizeCategories(rangedOutflows);
+    const displayedList = pieCatFilter
+      ? rangedOutflows.filter((t) => t.category === pieCatFilter)
+      : rangedOutflows;
+
+    return (
+      <div className="neo-screen">
+        <NeoHeader
+          title="Statistik Pengeluaran"
+          subtitle={`Analisis rincian transaksi ${child.name}`}
+          backTo="A1"
+        />
+        <div className="neo-scroll-body">
+          <NeoCard variant="surface" padding="16px" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <span style={{ fontSize: '12px', fontWeight: 800 }}>Rentang Waktu</span>
+            <NeoQuickChips<TimeRangePreset>
+              compact
+              ariaLabel="Pilih rentang waktu statistik kamu"
+              options={TIME_RANGE_OPTIONS}
+              selected={chartPreset}
+              onSelect={(p) => {
+                setChartPreset(p);
+                setPieCatFilter(null);
+              }}
+            />
+            {chartPreset === 'CUSTOM' && (
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '11.5px', fontWeight: 700 }}>
+                  <span>Dari tanggal</span>
+                  <input
+                    type="date"
+                    value={customStart}
+                    max={TODAY_ISO}
+                    onChange={(e) => setCustomStart(e.target.value)}
+                    style={{
+                      height: '44px',
+                      padding: '0 8px',
+                      borderRadius: '10px',
+                      border: '2px solid #000',
+                      background: 'var(--neo-canvas)',
+                      fontSize: '12px',
+                      fontWeight: 700,
+                    }}
+                  />
+                </label>
+                <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '11.5px', fontWeight: 700 }}>
+                  <span>Sampai tanggal</span>
+                  <input
+                    type="date"
+                    value={customEnd}
+                    max={TODAY_ISO}
+                    onChange={(e) => setCustomEnd(e.target.value)}
+                    style={{
+                      height: '44px',
+                      padding: '0 8px',
+                      borderRadius: '10px',
+                      border: '2px solid #000',
+                      background: 'var(--neo-canvas)',
+                      fontSize: '12px',
+                      fontWeight: 700,
+                    }}
+                  />
+                </label>
+              </div>
+            )}
+          </NeoCard>
+
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+            <NeoCard variant="lime" padding="12px" style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+              <span style={{ fontSize: '11.5px', fontWeight: 800 }}>Total Pengeluaran</span>
+              <strong className="tabular-nums truncate" style={{ fontSize: totalOut >= 10_000_000 ? '14px' : '16.5px', fontWeight: 900 }}>
+                {formatRp(totalOut)}
+              </strong>
+              <span style={{ fontSize: '11px', fontWeight: 700 }}>{rangedOutflows.length} transaksi</span>
+            </NeoCard>
+            <NeoCard variant="surface" padding="12px" style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+              <span style={{ fontSize: '11.5px', fontWeight: 700, color: 'var(--neo-muted)' }}>Rata-rata / Transaksi</span>
+              <strong className="tabular-nums truncate" style={{ fontSize: avgOut >= 10_000_000 ? '14px' : '16.5px', fontWeight: 900 }}>
+                {formatRp(avgOut)}
+              </strong>
+              <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--neo-muted)' }}>Periode terpilih</span>
+            </NeoCard>
+          </div>
+
+          <NeoCard variant="surface" padding="16px" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+              <strong style={{ fontSize: '14px', fontWeight: 900 }}>Proporsi Kategori (Pie Chart)</strong>
+              {pieCatFilter && (
+                <NeoButton variant="secondary" size="sm" fullWidth={false} onClick={() => setPieCatFilter(null)}>
+                  Semua
+                </NeoButton>
+              )}
+            </div>
+            <NeoPieChart
+              data={pieData}
+              total={totalOut}
+              selectedCategory={pieCatFilter}
+              onSelectCategory={setPieCatFilter}
+            />
+            {pieData.length === 0 ? (
+              <div style={{ textAlign: 'center', fontSize: '12px', fontWeight: 700, color: 'var(--neo-muted)' }}>
+                Belum ada transaksi keluar pada rentang waktu ini.
+              </div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                {pieData.map((d) => {
+                  const isActive = pieCatFilter === d.category;
+                  return (
+                    <button
+                      key={d.category}
+                      type="button"
+                      onClick={() => setPieCatFilter(isActive ? null : d.category)}
+                      className="neo-pressable"
+                      style={{
+                        width: '100%',
+                        padding: '8px 10px',
+                        borderRadius: '12px',
+                        border: isActive ? '2px solid #000' : '2px solid transparent',
+                        background: isActive ? 'var(--neo-canvas)' : 'transparent',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '6px',
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', width: '100%' }}>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', fontSize: '12.5px', fontWeight: 800 }}>
+                          <span
+                            style={{
+                              width: '12px',
+                              height: '12px',
+                              borderRadius: '4px',
+                              border: '2px solid #000',
+                              background: d.color,
+                              flexShrink: 0,
+                            }}
+                          />
+                          <span>{d.category} ({d.count})</span>
+                        </span>
+                        <strong className="tabular-nums" style={{ fontSize: '12.5px', fontWeight: 900 }}>
+                          {formatRp(d.amount)} • {d.pct}%
+                        </strong>
+                      </div>
+                      <NeoProgressBar
+                        value={d.pct}
+                        label={`${d.category} ${d.pct}%`}
+                        fillColor={d.color}
+                        height={10}
+                      />
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </NeoCard>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            <strong style={{ fontSize: '13.5px', fontWeight: 900 }}>
+              Rincian Transaksi {pieCatFilter ? `• ${pieCatFilter}` : ''} ({displayedList.length})
+            </strong>
+            {displayedList.map((tx) => (
+              <NeoCard
+                key={tx.id}
+                variant="surface"
+                padding="12px"
+                onClick={() => handleTxTap(tx.id, true, tx.hasReceipt)}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div className="truncate" style={{ fontSize: '13px', fontWeight: 800 }}>{tx.title}</div>
+                    <div className="truncate" style={{ fontSize: '11.5px', fontWeight: 600, color: 'var(--neo-muted)' }}>
+                      {tx.timeLabel} • {tx.category}
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+                    <strong className="tabular-nums" style={{ fontSize: '13px', fontWeight: 900 }}>
+                      -{formatRp(tx.amount)}
+                    </strong>
+                    <ChevronRight size={15} strokeWidth={2.75} />
+                  </div>
+                </div>
+              </NeoCard>
+            ))}
           </div>
         </div>
       </div>
