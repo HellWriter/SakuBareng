@@ -1,0 +1,468 @@
+:root {
+  /* Cashie Neubrutalist Palette (Semantic Production Mapping) */
+  --neo-ink: #000000;
+  --neo-canvas: #FFFDF5;
+  --neo-grey: #EFEFEF;
+  --neo-surface: #FFFFFF;
+  --neo-lime: #BEFF6C;     /* Positive / Balance / Disetujui / Struk terlampir */
+  --neo-mint: #49DBC8;     /* Info / QRIS / Accent Anak */
+  --neo-yellow: #FFF172;   /* Warning / Pending / Belum ada struk */
+  --neo-violet: #AF96FB;   /* Savings / Accent Orang Tua */
+  --neo-magenta: #FD9FDD;  /* Transfer / Secondary Accent */
+  --neo-orange: #FC7339;   /* Danger / Error / Ditolak / Badge Notifikasi */
+  --neo-muted: #4B5563;
+
+  /* Borders (Flat Neubrutalist — zero drop shadow) */
+  --border-hero: 2.5px solid #000000;
+  --border-card: 2px solid #000000;
+  --border-ctl: 2px solid #000000;
+
+  --shadow-card: none;
+  --shadow-btn: none;
+  --shadow-sm: none;
+  --shadow-phone: none;
+
+  /* Typography */
+  --font-sans: 'Work Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  /* 4px / 8px Spacing & Radius Scale */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+
+  --r-card: 16px;
+  --r-input: 12px;
+  --r-pill: 9999px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  font-family: var(--font-sans);
+  color: var(--neo-ink);
+  background-color: #EFEFEF;
+  background-image: radial-gradient(#000000 1.2px, transparent 1.2px);
+  background-size: 24px 24px;
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+textarea {
+  font-family: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+  border: 0;
+  background: none;
+  padding: 0;
+  text-align: left;
+}
+
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible {
+  outline: 3px solid var(--neo-ink);
+  outline-offset: 2px;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.truncate {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Invisible 44x44dp Touch Slop Helper */
+.neo-hit-44 {
+  position: relative;
+}
+
+.neo-hit-44::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(100%, 44px);
+  height: max(100%, 44px);
+  transform: translate(-50%, -50%);
+}
+
+/* Tactile Press State (flat, no drop shadow) */
+.neo-pressable {
+  transition: transform 90ms ease, opacity 90ms ease;
+}
+
+.neo-pressable:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.neo-pressable:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.neo-pressable:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+/* Presentation Stage */
+.neo-stage {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 20px 16px 32px;
+  display: grid;
+  grid-template-columns: minmax(272px, 320px) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+
+@media (max-width: 860px) {
+  .neo-stage {
+    grid-template-columns: 1fr;
+    padding: 12px 12px 24px;
+  }
+  .neo-sidebar {
+    order: 2;
+  }
+}
+
+.neo-sidebar {
+  position: sticky;
+  top: 16px;
+  background: var(--neo-surface);
+  border: var(--border-hero);
+  border-radius: 20px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.neo-phone-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.neo-phone-shell {
+  width: 390px;
+  max-width: 100%;
+  height: 844px;
+  background: var(--neo-canvas);
+  border: 3px solid #000000;
+  border-radius: 40px;
+  overflow: hidden;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Full Dynamic Viewport & Safe Area on Real Mobile Screens */
+@media (max-width: 480px) {
+  body {
+    background-image: none;
+    background-color: var(--neo-canvas);
+  }
+  .neo-stage {
+    padding: 0;
+    gap: 16px;
+  }
+  .neo-phone-shell {
+    width: 100%;
+    height: 100dvh;
+    max-height: 100dvh;
+    border-radius: 0;
+    border: 0;
+  }
+  .neo-sidebar {
+    margin: 0 12px 24px;
+  }
+}
+
+.neo-statusbar {
+  min-height: 36px;
+  padding: calc(8px + env(safe-area-inset-top, 0px)) 20px 4px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 800;
+  flex: none;
+  z-index: 10;
+}
+
+.neo-screen {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  overflow: hidden;
+  background: var(--neo-canvas);
+}
+
+/* Symmetric 16px Topbar & Scroll Body on 4px/8px Grid */
+.neo-topbar {
+  padding: 8px 16px;
+  background: var(--neo-canvas);
+  border-bottom: var(--border-card);
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 56px;
+}
+
+.neo-scroll-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+  padding: 12px 16px 24px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.neo-scroll-body::-webkit-scrollbar {
+  display: none;
+}
+
+/* Cashie Hero Accent (strictly non-overlapping top-right corner) */
+.neo-hero-card {
+  position: relative;
+  overflow: hidden;
+}
+
+.neo-hero-blob-magenta {
+  position: absolute;
+  width: 68px;
+  height: 68px;
+  right: -28px;
+  top: -28px;
+  background: var(--neo-magenta);
+  border: 2px solid #000000;
+  border-radius: 56% 44% 62% 38% / 48% 58% 42% 52%;
+  pointer-events: none;
+}
+
+.neo-hero-content {
+  position: relative;
+  z-index: 2;
+}
+
+/* Cashie Two-Tone Split Pill Badge (min 11px typography) */
+.neo-split-badge {
+  display: inline-flex;
+  align-items: stretch;
+  border: 2px solid #000000;
+  border-radius: 9999px;
+  overflow: hidden;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.neo-split-badge__left {
+  padding: 4px 8px;
+  color: #000000;
+  display: flex;
+  align-items: center;
+}
+
+.neo-split-badge__right {
+  padding: 4px 8px;
+  background: #000000;
+  color: #FFFFFF;
+  display: flex;
+  align-items: center;
+}
+
+/* Progress Bar Track */
+.neo-bar-track {
+  height: 12px;
+  background: #FFFFFF;
+  border: 2px solid #000000;
+  border-radius: 9999px;
+  overflow: hidden;
+}
+
+.neo-bar-fill {
+  height: 100%;
+  border-right: 2px solid #000000;
+  transition: width 220ms ease;
+}
+
+/* Neubrutalist Dashed Divider */
+.neo-divider {
+  border: 0;
+  border-top: 1.5px dashed #000000;
+  margin: 0;
+}
+
+/* Paper Receipt (B4 & Anak Receipt Modal) */
+.neo-receipt {
+  background: #FFFFFF;
+  border: var(--border-card);
+  border-radius: var(--r-card);
+  padding: 16px;
+  font-family: ui-monospace, 'Cascadia Mono', Menlo, monospace;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.neo-receipt hr {
+  border: 0;
+  border-top: 2px dashed #000000;
+  margin: 8px 0;
+}
+
+/* 7-Day Bar Chart (min 11px labels) */
+.neo-chart {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+  align-items: end;
+  height: 104px;
+  padding-top: 4px;
+}
+
+.neo-chart-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  height: 100%;
+  min-width: 0;
+}
+
+.neo-chart-bar {
+  width: 100%;
+  max-width: 32px;
+  border: 2px solid #000000;
+  border-radius: 8px 8px 4px 4px;
+  transition: height 200ms ease;
+}
+
+/* Toast Notification */
+.neo-toast {
+  position: absolute;
+  top: 44px;
+  left: 16px;
+  right: 16px;
+  z-index: 60;
+  background: var(--neo-lime);
+  color: #000000;
+  border: var(--border-hero);
+  border-radius: 12px;
+  padding: 10px 12px;
+  font-size: 12.5px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Footer Action Dock with Safe Area Bottom */
+.neo-foot-dock {
+  flex: none;
+  padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+  background: var(--neo-canvas);
+  border-top: var(--border-card);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* Modal Backdrop & Sheet (for 6-Digit Parent PIN, Logout Confirm, & Anak Digital Receipt) */
+.neo-modal-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  background: rgba(0, 0, 0, 0.58);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.neo-modal-card {
+  width: 100%;
+  max-height: 88%;
+  overflow-y: auto;
+  background: var(--neo-canvas);
+  border: var(--border-hero);
+  border-radius: 20px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* QR Scanner Frame */
+.neo-scanner-box {
+  background: #111111;
+  border: var(--border-hero);
+  border-radius: 16px;
+  height: 168px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  position: relative;
+  overflow: hidden;
+  color: #FFFFFF;
+}
+
+.neo-viewfinder {
+  width: 100px;
+  height: 100px;
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+
+.neo-vf-corner {
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  border: 3.5px solid var(--neo-lime);
+}
+
+.neo-vf-corner.tl { top: 0; left: 0; border-right: 0; border-bottom: 0; border-top-left-radius: 8px; }
+.neo-vf-corner.tr { top: 0; right: 0; border-left: 0; border-bottom: 0; border-top-right-radius: 8px; }
+.neo-vf-corner.bl { bottom: 0; left: 0; border-right: 0; border-top: 0; border-bottom-left-radius: 8px; }
+.neo-vf-corner.br { bottom: 0; right: 0; border-left: 0; border-top: 0; border-bottom-right-radius: 8px; }
+
+/* Accessibility: Reduced Motion */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

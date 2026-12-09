@@ -1,0 +1,1222 @@
+import React, { useEffect, useState } from 'react';
+import {
+  Check,
+  ChevronRight,
+  Info,
+  LogOut,
+  Plus,
+  Receipt,
+  Send,
+  ShieldAlert,
+  X,
+} from 'lucide-react';
+import {
+  NeoBadge,
+  NeoBottomNav,
+  NeoButton,
+  NeoCard,
+  NeoCurrencyInput,
+  NeoHeader,
+  NeoInput,
+  NeoProgressBar,
+  NeoQuickChips,
+  NeoSplitBadge,
+  NeoStarburst,
+  NeoStepper,
+  NeoTextarea,
+  NeoToggle,
+} from '../../components/neo';
+import { useApp } from '../../state/AppContext';
+import { formatChartK, formatRp } from '../../state/mockData';
+import { ChildId, ChildLimits } from '../../types/sakubareng';
+
+const DAYS = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+
+export const OrtuScreens: React.FC = () => {
+  const {
+    screen,
+    go,
+    showToast,
+    family,
+    updateFamily,
+    childrenMap,
+    selectedChildId,
+    setSelectedChildId,
+    transactions,
+    requests,
+    activeTxId,
+    setActiveTxId,
+    activeRequestId,
+    setActiveRequestId,
+    lastAction,
+    requestApprove,
+    rejectRequest,
+    sendAllowance,
+    updateLimits,
+    markTxNormal,
+    setLogoutConfirmOpen,
+  } = useApp();
+
+  const child = childrenMap[selectedChildId];
+  const childTxs = transactions.filter((t) => t.childId === selectedChildId);
+  const childReqs = requests.filter((r) => r.childId === selectedChildId);
+  const pendingReqs = childReqs.filter((r) => r.status === 'Menunggu');
+  const decidedReqs = childReqs.filter((r) => r.status !== 'Menunggu');
+
+  const [sakuAmount, setSakuAmount] = useState(child.limits.routineAmount);
+  const [sakuNote, setSakuNote] = useState('Uang saku minggu ini');
+  const [sakuRoutine, setSakuRoutine] = useState(child.limits.routineAuto);
+
+  const [txFilter, setTxFilter] = useState<'Semua' | 'Belum ada struk' | 'Besar'>('Semua');
+  const [reqTab, setReqTab] = useState<'Menunggu' | 'Riwayat'>('Menunggu');
+  const [rejectQuick, setRejectQuick] = useState('Belum perlu');
+  const [rejectNote, setRejectNote] = useState('Belum perlu, bisa didiskusikan lagi minggu depan');
+
+  // Local draft state for B9 Pengaturan Limit so changes only commit on "Simpan Perubahan"
+  const [draftLimits, setDraftLimits] = useState<ChildLimits>(() => ({ ...child.limits }));
+
+  useEffect(() => {
+    setSakuAmount(child.limits.routineAmount);
+    setSakuRoutine(child.limits.routineAuto);
+  }, [selectedChildId, child.limits.routineAmount, child.limits.routineAuto]);
+
+  useEffect(() => {
+    setDraftLimits({ ...child.limits });
+  }, [selectedChildId, child.limits]);
+
+  const isLimitsDirty =
+    draftLimits.daily !== child.limits.daily ||
+    draftLimits.monthly !== child.limits.monthly ||
+    draftLimits.perTx !== child.limits.perTx ||
+    draftLimits.routineAmount !== child.limits.routineAmount ||
+    draftLimits.routineSchedule !== child.limits.routineSchedule ||
+    draftLimits.routineAuto !== child.limits.routineAuto ||
+    draftLimits.requireReceipt !== child.limits.requireReceipt ||
+    draftLimits.notifyEveryTx !== child.limits.notifyEveryTx ||
+    draftLimits.blockLateReceipt !== child.limits.blockLateReceipt;
+
+  const patchDraft = (patch: Partial<ChildLimits>) => {
+    setDraftLimits((prev) => ({ ...prev, ...patch }));
+  };
+
+  const ChildSwitcher = () => (
+    <div role="group" aria-label="Pilih akun anak" style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+      {(['raka', 'nayla'] as ChildId[]).map((cid) => {
+        const c = childrenMap[cid];
+        const active = cid === selectedChildId;
+        return (
+          <button
+            key={cid}
+            type="button"
+            aria-pressed={active}
+            onClick={() => setSelectedChildId(cid)}
+            className="neo-pressable neo-hit-44"
+            style={{
+              minHeight: '40px',
+              padding: '8px 14px',
+              borderRadius: 'var(--r-pill)',
+              border: 'var(--border-ctl)',
+              background: active ? 'var(--neo-ink)' : 'var(--neo-surface)',
+              color: active ? '#FFFFFF' : 'var(--neo-ink)',
+              fontSize: '12px',
+              fontWeight: 800,
+              whiteSpace: 'nowrap',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              textAlign: 'center',
+            }}
+          >
+            {c.name} • {c.level}
+          </button>
+        );
+      })}
+    </div>
+  );
+
+  if (screen === 'B1') {
+    const topReq = pendingReqs[0];
+    const maxWeek = Math.max(...child.weeklySpendingK, 10);
+    const saldoFontSize = child.saldo >= 10_000_000 ? '14px' : '16.5px';
+    const spentFontSize = child.spentMonth >= 10_000_000 ? '14px' : '16.5px';
+
+    return (
+      <div className="neo-screen">
+        <div className="neo-topbar">
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <h1
+              className="truncate"
+              style={{ margin: 0, fontSize: '20px', fontWeight: 900, letterSpacing: '-0.03em' }}
+            >
+              Ringkasan Keluarga
+            </h1>
+            <div
+              className="truncate"
+              style={{ fontSize: '12px', fontWeight: 600, color: 'var(--neo-muted)', marginTop: '2px' }}
+            >
+              {family.parentName} • Mengelola {child.name}
+            </div>
+          </div>
+          <button
+            type="button"
+            aria-label="Buka Profil Orang Tua"
+            onClick={() => go('B5')}
+            className="neo-pressable"
+            style={{
+              width: '44px',
+              height: '44px',
+              borderRadius: '12px',
+              border: 'var(--border-ctl)',
+              background: 'var(--neo-violet)',
+              display: 'grid',
+              placeItems: 'center',
+              fontSize: '16px',
+              fontWeight: 900,
+              flexShrink: 0,
+            }}
+          >
+            {(family.parentName.replace(/^Ibu\s+|^Bapak\s+/i, '')[0] || 'S').toUpperCase()}
+          </button>
+        </div>
+
+        <div className="neo-scroll-body">
+          <ChildSwitcher />
+
+          {/* Equal-height 2-Column Summary Cards (Overflow-Safe up to Tens of Millions) */}
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', alignItems: 'stretch' }}>
+            <NeoCard
+              variant="lime"
+              padding="12px"
+              onClick={() => go('B2')}
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'space-between',
+                height: '100%',
+                minWidth: 0,
+              }}
+            >
+              <div className="truncate" style={{ fontSize: '11.5px', fontWeight: 800 }}>
+                Saldo {child.name}
+              </div>
+              <div
+                className="tabular-nums truncate"
+                style={{
+                  fontSize: saldoFontSize,
+                  fontWeight: 900,
+                  margin: '4px 0 8px',
+                  letterSpacing: '-0.02em',
+                }}
+              >
+                {formatRp(child.saldo)}
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '4px', fontSize: '11.5px', fontWeight: 800 }}>
+                <span className="truncate">Kirim uang saku</span>
+                <ChevronRight size={14} strokeWidth={3} style={{ flexShrink: 0 }} />
+              </div>
+            </NeoCard>
+
+            <NeoCard
+              variant="surface"
+              padding="12px"
+              onClick={() => go('B3')}
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'space-between',
+                height: '100%',
+                minWidth: 0,
+              }}
+            >
+              <div
+                className="truncate"
+                style={{ fontSize: '11.5px', fontWeight: 700, color: 'var(--neo-muted)' }}
+              >
+                Pengeluaran bln ini
+              </div>
+              <div
+                className="tabular-nums truncate"
+                style={{
+                  fontSize: spentFontSize,
+                  fontWeight: 900,
+                  margin: '4px 0 8px',
+                  letterSpacing: '-0.02em',
+                }}
+              >
+                {formatRp(child.spentMonth)}
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '4px', fontSize: '11.5px', fontWeight: 800 }}>
+                <span className="truncate">Aktivitas anak</span>
+                <ChevronRight size={14} strokeWidth={3} style={{ flexShrink: 0 }} />
+              </div>
+            </NeoCard>
+          </div>
+
+          {/* Pending Request Card */}
+          {topReq ? (
+            <NeoCard variant="yellow" padding="12px 16px" style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                <strong className="truncate" style={{ fontSize: '13.5px', fontWeight: 900 }}>
+                  Permintaan dari {topReq.childName}
+                </strong>
+                <NeoSplitBadge left="MENUNGGU" right={`${pendingReqs.length}`} color="orange" />
+              </div>
+              <div className="tabular-nums" style={{ fontSize: '22px', fontWeight: 900, letterSpacing: '-0.03em' }}>
+                {formatRp(topReq.amount)}
+              </div>
+              <div style={{ fontSize: '12px', fontWeight: 700, lineHeight: 1.4 }}>
+                {topReq.reason} • {topReq.category}
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginTop: '4px' }}>
+                <NeoButton
+                  variant="danger"
+                  size="sm"
+                  icon={<X size={15} strokeWidth={3} />}
+                  onClick={() => {
+                    setActiveRequestId(topReq.id);
+                    go('B8');
+                  }}
+                >
+                  Tolak
+                </NeoButton>
+                <NeoButton
+                  variant="primary"
+                  size="sm"
+                  icon={<Check size={15} strokeWidth={3} />}
+                  onClick={() => requestApprove(topReq.id)}
+                >
+                  Setujui
+                </NeoButton>
+              </div>
+            </NeoCard>
+          ) : (
+            <NeoCard variant="lime" padding="12px 16px" style={{ textAlign: 'center' }}>
+              <strong style={{ fontSize: '13px', fontWeight: 900 }}>
+                Semua permintaan {child.name} sudah Anda tanggapi!
+              </strong>
+            </NeoCard>
+          )}
+
+          {/* Quick Limit Controls */}
+          <NeoCard variant="surface" padding="16px" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <strong style={{ fontSize: '13.5px', fontWeight: 900 }}>Pengaturan Limit</strong>
+              <button
+                type="button"
+                onClick={() => go('B9')}
+                className="neo-pressable neo-hit-44"
+                style={{
+                  minHeight: '40px',
+                  padding: '8px 4px',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '2px',
+                  fontSize: '12px',
+                  fontWeight: 800,
+                  textDecoration: 'underline',
+                }}
+              >
+                <span>Detail</span>
+                <ChevronRight size={14} strokeWidth={2.75} />
+              </button>
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+              <span style={{ fontSize: '12.5px', fontWeight: 700, minWidth: 0 }}>Limit harian</span>
+              <NeoStepper
+                label="Limit harian"
+                value={child.limits.daily}
+                step={25000}
+                min={25000}
+                max={500000}
+                onChange={(v) => updateLimits(selectedChildId, { daily: v })}
+              />
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+              <span style={{ fontSize: '12.5px', fontWeight: 700, minWidth: 0 }}>Limit bulanan</span>
+              <NeoStepper
+                label="Limit bulanan"
+                value={child.limits.monthly}
+                step={250000}
+                min={500000}
+                max={5000000}
+                onChange={(v) => updateLimits(selectedChildId, { monthly: v })}
+              />
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+              <span style={{ fontSize: '12.5px', fontWeight: 700 }}>Wajib unggah struk</span>
+              <NeoToggle
+                checked={child.limits.requireReceipt}
+                onChange={() =>
+                  updateLimits(selectedChildId, { requireReceipt: !child.limits.requireReceipt })
+                }
+                ariaLabel="Wajib unggah struk"
+              />
+            </div>
+          </NeoCard>
+
+          {/* 7-Day Bar Chart with Min 11px Compact Labels */}
+          <NeoCard variant="surface" padding="12px 16px">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+              <strong style={{ fontSize: '13.5px', fontWeight: 900 }}>Pengeluaran 7 hari terakhir</strong>
+              <NeoBadge color="mint">{child.name}</NeoBadge>
+            </div>
+            <div className="neo-chart" role="img" aria-label={`Grafik pengeluaran 7 hari terakhir ${child.name}`}>
+              {child.weeklySpendingK.map((valK, idx) => {
+                const isToday = idx === 6;
+                const barH = Math.max(12, Math.round((valK / maxWeek) * 56));
+                return (
+                  <div key={DAYS[idx]} className="neo-chart-col">
+                    <span
+                      className="tabular-nums truncate"
+                      style={{
+                        fontSize: '11px',
+                        fontWeight: isToday ? 900 : 700,
+                        color: 'var(--neo-ink)',
+                        maxWidth: '100%',
+                      }}
+                    >
+                      {formatChartK(valK)}
+                    </span>
+                    <div
+                      className="neo-chart-bar"
+                      style={{
+                        height: `${barH}px`,
+                        background: isToday ? 'var(--neo-lime)' : 'var(--neo-mint)',
+                      }}
+                    />
+                    <span style={{ fontSize: '11px', fontWeight: isToday ? 900 : 700 }}>
+                      {DAYS[idx]}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </NeoCard>
+        </div>
+
+        <NeoBottomNav role="ortu" current="B1" />
+      </div>
+    );
+  }
+
+  if (screen === 'B2') {
+    const invalidSaku = sakuAmount < 1000;
+    return (
+      <div className="neo-screen">
+        <NeoHeader title="Kirim Uang Saku" subtitle={`Untuk ${child.name} (${child.level})`} backTo="B1" />
+        <div className="neo-scroll-body">
+          <NeoCard variant="surface" padding="12px" style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <div
+              style={{
+                width: '40px',
+                height: '40px',
+                borderRadius: '12px',
+                border: '2px solid #000',
+                background: 'var(--neo-violet)',
+                display: 'grid',
+                placeItems: 'center',
+                fontWeight: 900,
+                fontSize: '17px',
+                flexShrink: 0,
+              }}
+            >
+              {child.name[0]}
+            </div>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <strong style={{ fontSize: '14.5px', fontWeight: 900 }}>{child.name}</strong>
+              <div className="tabular-nums" style={{ fontSize: '12px', fontWeight: 700, color: 'var(--neo-muted)' }}>
+                Saldo saat ini {formatRp(child.saldo)}
+              </div>
+            </div>
+          </NeoCard>
+
+          <NeoCurrencyInput
+            label="Nominal Uang Saku"
+            rightTag="Min. Rp 1.000"
+            value={sakuAmount}
+            onChange={setSakuAmount}
+            accentBg={invalidSaku ? '#FFE4D9' : 'var(--neo-lime)'}
+          />
+          <NeoQuickChips
+            compact
+            ariaLabel="Pilihan cepat nominal uang saku"
+            options={[
+              { label: 'Rp 100rb', value: 100000 },
+              { label: 'Rp 250rb', value: 250000 },
+              { label: 'Rp 500rb', value: 500000 },
+              { label: 'Rp 1jt', value: 1000000 },
+            ]}
+            selected={sakuAmount}
+            onSelect={setSakuAmount}
+          />
+          <NeoInput label="Catatan untuk Anak" value={sakuNote} onChange={(e) => setSakuNote(e.target.value)} />
+
+          <NeoCard variant="surface" padding="12px 16px">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}>
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontSize: '13px', fontWeight: 900 }}>Jadikan rutin ({child.limits.routineSchedule})</div>
+                <div style={{ fontSize: '11.5px', fontWeight: 600, color: 'var(--neo-muted)' }}>
+                  Dikirim otomatis sesuai jadwal, dapat Anda ubah kapan saja
+                </div>
+              </div>
+              <NeoToggle
+                checked={sakuRoutine}
+                onChange={() => setSakuRoutine(!sakuRoutine)}
+                ariaLabel="Jadikan uang saku rutin"
+              />
+            </div>
+          </NeoCard>
+        </div>
+        <div className="neo-foot-dock">
+          <NeoButton
+            variant="primary"
+            disabled={invalidSaku}
+            icon={<Send size={16} strokeWidth={2.5} />}
+            onClick={() => sendAllowance(selectedChildId, sakuAmount, sakuNote, sakuRoutine)}
+          >
+            Kirim {formatRp(sakuAmount)} ke {child.name}
+          </NeoButton>
+        </div>
+      </div>
+    );
+  }
+
+  if (screen === 'B3') {
+    const outflows = childTxs.filter((t) => t.amount < 0);
+    const filtered = outflows.filter((t) => {
+      if (txFilter === 'Belum ada struk') return !t.hasReceipt;
+      if (txFilter === 'Besar') return Math.abs(t.amount) >= 25000;
+      return true;
+    });
+
+    const totalOut = outflows.reduce((acc, t) => acc + Math.abs(t.amount), 0);
+    const makanSum = outflows
+      .filter((t) => t.category === 'Makan & Minum')
+      .reduce((acc, t) => acc + Math.abs(t.amount), 0);
+    const eduSum = outflows
+      .filter((t) => t.category === 'Pendidikan')
+      .reduce((acc, t) => acc + Math.abs(t.amount), 0);
+    const makanPct = totalOut > 0 ? Math.round((makanSum / totalOut) * 100) : 0;
+    const eduPct = totalOut > 0 ? Math.round((eduSum / totalOut) * 100) : 0;
+    const otherPct = totalOut > 0 ? Math.max(0, 100 - makanPct - eduPct) : 0;
+
+    const categories = [
+      { label: 'Makan & Minum', pct: makanPct, bg: 'var(--neo-mint)' },
+      { label: 'Pendidikan', pct: eduPct, bg: 'var(--neo-yellow)' },
+      { label: 'Transfer & Lainnya', pct: otherPct, bg: 'var(--neo-magenta)' },
+    ];
+
+    return (
+      <div className="neo-screen">
+        <NeoHeader
+          title={`Aktivitas ${child.name}`}
+          subtitle={`Pengeluaran tercatat ${formatRp(totalOut)}`}
+          backTo="B1"
+        />
+        <div className="neo-scroll-body">
+          <NeoQuickChips
+            compact
+            ariaLabel="Filter transaksi anak"
+            options={[
+              { label: 'Semua', value: 'Semua' },
+              { label: 'Belum ada struk', value: 'Belum ada struk' },
+              { label: 'Besar (≥25rb)', value: 'Besar' },
+            ]}
+            selected={txFilter}
+            onSelect={setTxFilter}
+          />
+
+          <NeoCard variant="surface" padding="12px 16px" style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <strong style={{ fontSize: '13.5px', fontWeight: 900 }}>Ringkasan Kategori</strong>
+              <strong className="tabular-nums" style={{ fontSize: '13.5px', fontWeight: 900 }}>
+                {formatRp(totalOut)}
+              </strong>
+            </div>
+            {categories.map((cat) => (
+              <div key={cat.label} style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', fontWeight: 700 }}>
+                  <span>{cat.label}</span>
+                  <span className="tabular-nums">{cat.pct}%</span>
+                </div>
+                <NeoProgressBar
+                  value={cat.pct}
+                  label={`${cat.label} ${cat.pct}%`}
+                  fillColor={cat.bg}
+                  height={10}
+                />
+              </div>
+            ))}
+          </NeoCard>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            {filtered.length === 0 ? (
+              <NeoCard variant="surface" padding="16px" style={{ textAlign: 'center' }}>
+                <strong style={{ fontSize: '13px', fontWeight: 800 }}>
+                  Tidak ada transaksi pada filter ini.
+                </strong>
+              </NeoCard>
+            ) : (
+              filtered.map((tx) => (
+                <NeoCard
+                  key={tx.id}
+                  variant="surface"
+                  padding="12px"
+                  onClick={() => {
+                    setActiveTxId(tx.id);
+                    go('B4');
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                    <span
+                      style={{
+                        width: '40px',
+                        height: '40px',
+                        borderRadius: '12px',
+                        border: 'var(--border-ctl)',
+                        background: tx.hasReceipt ? 'var(--neo-lime)' : 'var(--neo-yellow)',
+                        display: 'grid',
+                        placeItems: 'center',
+                        flexShrink: 0,
+                      }}
+                    >
+                      <Receipt size={18} strokeWidth={2.5} />
+                    </span>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div className="truncate" style={{ fontSize: '13.5px', fontWeight: 800 }}>
+                        {tx.title}
+                      </div>
+                      <div className="truncate" style={{ fontSize: '11.5px', fontWeight: 600, color: 'var(--neo-muted)' }}>
+                        {tx.timeLabel}
+                      </div>
+                    </div>
+                    <div
+                      style={{
+                        textAlign: 'right',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'flex-end',
+                        gap: '4px',
+                        flexShrink: 0,
+                      }}
+                    >
+                      <span className="tabular-nums" style={{ fontSize: '13.5px', fontWeight: 900, whiteSpace: 'nowrap' }}>
+                        -{formatRp(tx.amount)}
+                      </span>
+                      <NeoBadge
+                        color={tx.markedNormal ? 'mint' : tx.hasReceipt ? 'lime' : 'yellow'}
+                      >
+                        {tx.markedNormal ? 'Wajar ✓' : tx.hasReceipt ? 'Struk terlampir' : 'Belum ada struk'}
+                      </NeoBadge>
+                    </div>
+                    <ChevronRight size={16} strokeWidth={2.75} style={{ flexShrink: 0 }} />
+                  </div>
+                </NeoCard>
+              ))
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (screen === 'B4') {
+    const tx = transactions.find((t) => t.id === activeTxId) || childTxs[0];
+    return (
+      <div className="neo-screen">
+        <NeoHeader title="Detail Transaksi" subtitle={`Pengeluaran oleh ${child.name}`} backTo="B3" />
+        <div className="neo-scroll-body">
+          <NeoCard variant="surface" padding="12px 16px">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+              <NeoBadge color={tx.hasReceipt ? 'lime' : 'yellow'}>
+                {tx.hasReceipt ? 'Struk terlampir' : 'Belum ada struk'}
+              </NeoBadge>
+              {tx.markedNormal && <NeoBadge color="mint">Ditandai Wajar</NeoBadge>}
+            </div>
+            <div className="tabular-nums" style={{ fontSize: '26px', fontWeight: 900, margin: '8px 0' }}>
+              {tx.amount < 0 ? '-' : '+'}
+              {formatRp(tx.amount)}
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '12px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px' }}>
+                <span style={{ color: 'var(--neo-muted)', fontWeight: 600 }}>Oleh</span>
+                <strong>{child.name}</strong>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px' }}>
+                <span style={{ color: 'var(--neo-muted)', fontWeight: 600 }}>Waktu</span>
+                <strong>{tx.timeLabel}</strong>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px' }}>
+                <span style={{ color: 'var(--neo-muted)', fontWeight: 600 }}>Metode</span>
+                <strong>{tx.method}</strong>
+              </div>
+            </div>
+          </NeoCard>
+
+          <div className="neo-receipt">
+            <div style={{ textAlign: 'center', fontWeight: 900, fontSize: '13px' }}>
+              {tx.title.toUpperCase()}
+            </div>
+            <div style={{ textAlign: 'center', fontSize: '11px', color: 'var(--neo-muted)' }}>
+              {tx.merchantAddress || 'Yogyakarta • Indonesia'}
+            </div>
+            <hr />
+            {tx.receiptItems ? (
+              tx.receiptItems.map((it) => (
+                <div key={it.name} style={{ display: 'flex', justifyContent: 'space-between', gap: '8px' }}>
+                  <span>
+                    {it.name} x{it.qty}
+                  </span>
+                  <span className="tabular-nums">{formatRp(it.price)}</span>
+                </div>
+              ))
+            ) : (
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px' }}>
+                <span>{tx.subtitle}</span>
+                <span className="tabular-nums">{formatRp(tx.amount)}</span>
+              </div>
+            )}
+            <hr />
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 900 }}>
+              <span>TOTAL</span>
+              <span className="tabular-nums">{formatRp(tx.amount)}</span>
+            </div>
+            <div style={{ textAlign: 'center', fontSize: '11px', color: 'var(--neo-muted)', marginTop: '8px' }}>
+              No. {tx.receiptNo || 'BELUM-ADA-STRUK'}
+            </div>
+          </div>
+        </div>
+        <div className="neo-foot-dock">
+          <NeoButton
+            variant="primary"
+            icon={<Check size={16} strokeWidth={3} />}
+            onClick={() => markTxNormal(tx.id)}
+          >
+            Tandai Wajar
+          </NeoButton>
+          <NeoButton
+            variant="secondary"
+            size="sm"
+            onClick={() => {
+              showToast(`Pengingat klarifikasi dikirim ke ${child.name}`);
+              go('B3');
+            }}
+          >
+            Tanyakan ke {child.name}
+          </NeoButton>
+        </div>
+      </div>
+    );
+  }
+
+  if (screen === 'B5') {
+    return (
+      <div className="neo-screen">
+        <NeoHeader title="Profil Orang Tua" subtitle={family.familyName} />
+        <div className="neo-scroll-body">
+          <div
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              gap: '8px',
+              textAlign: 'center',
+              padding: '4px 0',
+            }}
+          >
+            <div
+              style={{
+                width: '64px',
+                height: '64px',
+                borderRadius: '16px',
+                border: 'var(--border-hero)',
+                background: 'var(--neo-violet)',
+                display: 'grid',
+                placeItems: 'center',
+                fontSize: '24px',
+                fontWeight: 900,
+              }}
+            >
+              {(family.parentName.replace(/^Ibu\s+|^Bapak\s+/i, '')[0] || 'S').toUpperCase()}
+            </div>
+            <div>
+              <h2 style={{ margin: 0, fontSize: '20px', fontWeight: 900 }}>{family.parentName}</h2>
+              <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--neo-muted)', marginTop: '2px' }}>
+                Wali Utama • Kode keluarga {family.familyCode}
+              </div>
+            </div>
+          </div>
+
+          <NeoCard variant="surface" padding="16px" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <strong style={{ fontSize: '13.5px', fontWeight: 900 }}>Anggota Keluarga Anda</strong>
+            {(['raka', 'nayla'] as ChildId[]).map((cid) => {
+              const c = childrenMap[cid];
+              return (
+                <React.Fragment key={cid}>
+                  <hr className="neo-divider" />
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                    <span
+                      style={{
+                        width: '36px',
+                        height: '36px',
+                        borderRadius: '10px',
+                        border: '2px solid #000',
+                        background: cid === 'raka' ? 'var(--neo-mint)' : 'var(--neo-magenta)',
+                        display: 'grid',
+                        placeItems: 'center',
+                        fontWeight: 900,
+                        flexShrink: 0,
+                      }}
+                    >
+                      {c.name[0]}
+                    </span>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <strong className="truncate" style={{ display: 'block', fontSize: '13.5px' }}>
+                        {c.name}
+                      </strong>
+                      <div style={{ fontSize: '11.5px', fontWeight: 600, color: 'var(--neo-muted)' }}>
+                        Anak • {c.level}
+                      </div>
+                    </div>
+                    <NeoBadge color="lime">Aktif</NeoBadge>
+                  </div>
+                </React.Fragment>
+              );
+            })}
+            <NeoButton
+              variant="secondary"
+              size="sm"
+              icon={<Plus size={15} strokeWidth={2.5} />}
+              onClick={() => go('C5')}
+            >
+              Bagikan Kode Keluarga
+            </NeoButton>
+          </NeoCard>
+
+          <NeoCard variant="surface" padding="16px" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <strong style={{ fontSize: '13.5px', fontWeight: 900 }}>Keamanan & Notifikasi</strong>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontSize: '12.5px', fontWeight: 800 }}>Ringkasan mingguan</div>
+                <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--neo-muted)' }}>
+                  Kirim laporan pengeluaran keluarga tiap Minggu
+                </div>
+              </div>
+              <NeoToggle
+                checked={family.weeklyDigest}
+                onChange={() => updateFamily({ weeklyDigest: !family.weeklyDigest })}
+                ariaLabel="Ringkasan mingguan"
+              />
+            </div>
+            <hr className="neo-divider" />
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontSize: '12.5px', fontWeight: 800 }}>PIN untuk persetujuan</div>
+                <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--neo-muted)' }}>
+                  Wajibkan PIN 6 digit Anda saat menyetujui dana
+                </div>
+              </div>
+              <NeoToggle
+                checked={family.pinForApproval}
+                onChange={() => updateFamily({ pinForApproval: !family.pinForApproval })}
+                ariaLabel="PIN untuk persetujuan"
+              />
+            </div>
+          </NeoCard>
+
+          <NeoButton
+            variant="danger"
+            size="sm"
+            icon={<LogOut size={16} strokeWidth={2.5} />}
+            onClick={() => setLogoutConfirmOpen(true)}
+          >
+            Keluar dari Akun
+          </NeoButton>
+        </div>
+        <NeoBottomNav role="ortu" current="B5" />
+      </div>
+    );
+  }
+
+  if (screen === 'B6') {
+    return (
+      <div className="neo-screen">
+        <NeoHeader
+          title="Permintaan Uang"
+          subtitle={`Dari ${child.name} • ${pendingReqs.length} menunggu persetujuan Anda`}
+        />
+        <div className="neo-scroll-body">
+          <ChildSwitcher />
+          <NeoQuickChips
+            compact
+            ariaLabel="Tab status permintaan uang"
+            options={[
+              { label: `Menunggu (${pendingReqs.length})`, value: 'Menunggu' },
+              { label: `Riwayat (${decidedReqs.length})`, value: 'Riwayat' },
+            ]}
+            selected={reqTab}
+            onSelect={setReqTab}
+          />
+
+          {reqTab === 'Menunggu' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              {pendingReqs.length === 0 ? (
+                <NeoCard variant="lime" padding="16px" style={{ textAlign: 'center' }}>
+                  <strong style={{ fontSize: '13.5px', fontWeight: 900 }}>
+                    Tidak ada permintaan menunggu!
+                  </strong>
+                </NeoCard>
+              ) : (
+                pendingReqs.map((r) => (
+                  <NeoCard
+                    key={r.id}
+                    variant="yellow"
+                    padding="12px 16px"
+                    style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <NeoBadge color="white">{r.category}</NeoBadge>
+                      <span style={{ fontSize: '11.5px', fontWeight: 700 }}>{r.timeLabel}</span>
+                    </div>
+                    <div className="tabular-nums" style={{ fontSize: '22px', fontWeight: 900 }}>
+                      {formatRp(r.amount)}
+                    </div>
+                    <div style={{ fontSize: '12.5px', fontWeight: 700, lineHeight: 1.4 }}>{r.reason}</div>
+                    {r.hasPhotoProof && (
+                      <NeoBadge color="mint" style={{ alignSelf: 'flex-start' }}>
+                        Foto bukti terlampir
+                      </NeoBadge>
+                    )}
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginTop: '4px' }}>
+                      <NeoButton
+                        variant="danger"
+                        size="sm"
+                        icon={<X size={15} strokeWidth={3} />}
+                        onClick={() => {
+                          setActiveRequestId(r.id);
+                          go('B8');
+                        }}
+                      >
+                        Tolak
+                      </NeoButton>
+                      <NeoButton
+                        variant="primary"
+                        size="sm"
+                        icon={<Check size={15} strokeWidth={3} />}
+                        onClick={() => requestApprove(r.id)}
+                      >
+                        Setujui
+                      </NeoButton>
+                    </div>
+                  </NeoCard>
+                ))
+              )}
+            </div>
+          )}
+
+          {reqTab === 'Riwayat' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              {decidedReqs.length === 0 ? (
+                <NeoCard variant="surface" padding="16px" style={{ textAlign: 'center' }}>
+                  <strong style={{ fontSize: '13px', fontWeight: 800 }}>
+                    Belum ada riwayat keputusan untuk {child.name}.
+                  </strong>
+                </NeoCard>
+              ) : (
+                decidedReqs.map((r) => (
+                  <NeoCard key={r.id} variant="surface" padding="12px">
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                      <div style={{ minWidth: 0 }}>
+                        <strong className="tabular-nums" style={{ fontSize: '14px', fontWeight: 900 }}>
+                          {formatRp(r.amount)}
+                        </strong>
+                        <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--neo-muted)' }}>
+                          {r.reason}
+                        </div>
+                        {r.parentNote && (
+                          <div style={{ fontSize: '11.5px', fontWeight: 700, marginTop: '4px' }}>
+                            Catatan Anda: {r.parentNote}
+                          </div>
+                        )}
+                      </div>
+                      <NeoBadge color={r.status === 'Disetujui' ? 'lime' : 'orange'}>
+                        {r.status}
+                      </NeoBadge>
+                    </div>
+                  </NeoCard>
+                ))
+              )}
+            </div>
+          )}
+        </div>
+        <NeoBottomNav role="ortu" current="B6" />
+      </div>
+    );
+  }
+
+  if (screen === 'B7') {
+    const summary = lastAction || {
+      title: 'Permintaan Disetujui',
+      subtitle: 'Saldo anak telah diperbarui.',
+      rows: [],
+      primaryBack: 'B1' as const,
+      primaryLabel: 'Kembali ke Ringkasan',
+    };
+    return (
+      <div className="neo-screen">
+        <div className="neo-scroll-body" style={{ justifyContent: 'center', paddingTop: '20px' }}>
+          <div style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <NeoStarburst size={96} />
+            <h1 style={{ margin: 0, fontSize: '24px', fontWeight: 900, letterSpacing: '-0.03em' }}>
+              {summary.title}
+            </h1>
+            <p style={{ margin: 0, fontSize: '13px', fontWeight: 600, color: 'var(--neo-muted)' }}>
+              {summary.subtitle}
+            </p>
+          </div>
+          {summary.rows.length > 0 && (
+            <NeoCard
+              variant="surface"
+              padding="12px 16px"
+              style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '4px' }}
+            >
+              {summary.rows.map((r, idx) => (
+                <React.Fragment key={r.label}>
+                  {idx > 0 && <hr className="neo-divider" />}
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      gap: '12px',
+                      fontSize: '12.5px',
+                    }}
+                  >
+                    <span style={{ fontWeight: 600, color: 'var(--neo-muted)' }}>{r.label}</span>
+                    <strong className="tabular-nums" style={{ textAlign: 'right' }}>
+                      {r.value}
+                    </strong>
+                  </div>
+                </React.Fragment>
+              ))}
+            </NeoCard>
+          )}
+        </div>
+        <div className="neo-foot-dock">
+          <NeoButton variant="primary" onClick={() => go(summary.primaryBack)}>
+            {summary.primaryLabel || 'Kembali ke Ringkasan'}
+          </NeoButton>
+          <NeoButton variant="secondary" size="sm" onClick={() => go('B6')}>
+            Lihat Permintaan Lain
+          </NeoButton>
+        </div>
+      </div>
+    );
+  }
+
+  if (screen === 'B8') {
+    const req = requests.find((r) => r.id === activeRequestId) || pendingReqs[0] || requests[0];
+    const invalidReject = rejectNote.trim().length < 3;
+    return (
+      <div className="neo-screen">
+        <NeoHeader title="Tolak Permintaan" subtitle={`Dari ${req.childName}`} backTo="B6" />
+        <div className="neo-scroll-body">
+          <NeoCard variant="yellow" padding="12px 16px">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <NeoBadge color="white">{req.category}</NeoBadge>
+              <NeoBadge color="orange">Menunggu</NeoBadge>
+            </div>
+            <div className="tabular-nums" style={{ fontSize: '24px', fontWeight: 900, margin: '8px 0 4px' }}>
+              {formatRp(req.amount)}
+            </div>
+            <div style={{ fontSize: '12.5px', fontWeight: 700 }}>{req.reason}</div>
+          </NeoCard>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            <span style={{ fontSize: '12px', fontWeight: 700 }}>Pilih Alasan Cepat</span>
+            <NeoQuickChips
+              compact
+              ariaLabel="Alasan cepat penolakan"
+              options={[
+                { label: 'Belum perlu', value: 'Belum perlu' },
+                { label: 'Di luar anggaran', value: 'Di luar anggaran' },
+                { label: 'Ajukan nanti', value: 'Ajukan nanti' },
+              ]}
+              selected={rejectQuick}
+              onSelect={(v) => {
+                setRejectQuick(v);
+                setRejectNote(`${v}, bisa didiskusikan lagi minggu depan`);
+              }}
+            />
+          </div>
+
+          <NeoTextarea
+            label={`Pesan Anda untuk ${req.childName}`}
+            value={rejectNote}
+            onChange={(e) => setRejectNote(e.target.value)}
+          />
+        </div>
+        <div className="neo-foot-dock">
+          <NeoButton
+            variant="danger"
+            disabled={invalidReject}
+            icon={<ShieldAlert size={16} strokeWidth={2.5} />}
+            onClick={() => rejectRequest(req.id, rejectQuick, rejectNote)}
+          >
+            Tolak Permintaan
+          </NeoButton>
+          <NeoButton variant="secondary" size="sm" onClick={() => go('B6')}>
+            Batal
+          </NeoButton>
+        </div>
+      </div>
+    );
+  }
+
+  // B9 Pengaturan Limit (Local Draft State + Sticky Dock CTA)
+  return (
+    <div className="neo-screen">
+      <NeoHeader
+        title="Pengaturan Limit"
+        subtitle={`Atur batas & aturan untuk ${child.name}`}
+        rightSlot={isLimitsDirty ? <NeoBadge color="yellow">Belum disimpan</NeoBadge> : undefined}
+      />
+      <div className="neo-scroll-body">
+        <ChildSwitcher />
+
+        <NeoCard variant="surface" padding="16px" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          <strong style={{ fontSize: '13.5px', fontWeight: 900 }}>Limit Pengeluaran</strong>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+            <span style={{ fontSize: '12.5px', fontWeight: 700 }}>Harian</span>
+            <NeoStepper
+              label="Limit pengeluaran harian"
+              value={draftLimits.daily}
+              step={25000}
+              min={25000}
+              max={500000}
+              onChange={(v) => patchDraft({ daily: v })}
+            />
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+            <span style={{ fontSize: '12.5px', fontWeight: 700 }}>Bulanan</span>
+            <NeoStepper
+              label="Limit pengeluaran bulanan"
+              value={draftLimits.monthly}
+              step={250000}
+              min={500000}
+              max={5000000}
+              onChange={(v) => patchDraft({ monthly: v })}
+            />
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+            <span style={{ fontSize: '12.5px', fontWeight: 700 }}>Per transaksi</span>
+            <NeoStepper
+              label="Limit per transaksi"
+              value={draftLimits.perTx}
+              step={50000}
+              min={50000}
+              max={1000000}
+              onChange={(v) => patchDraft({ perTx: v })}
+            />
+          </div>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+              padding: '8px 12px',
+              borderRadius: '12px',
+              border: '2px solid #000',
+              background: 'var(--neo-mint)',
+              fontSize: '11.5px',
+              fontWeight: 700,
+            }}
+          >
+            <Info size={16} strokeWidth={2.5} style={{ flexShrink: 0 }} />
+            <span>Transaksi di atas limit per transaksi memerlukan persetujuan Anda.</span>
+          </div>
+        </NeoCard>
+
+        <NeoCard variant="surface" padding="16px" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          <strong style={{ fontSize: '13.5px', fontWeight: 900 }}>Uang Saku Rutin</strong>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+            <span style={{ fontSize: '12.5px', fontWeight: 700 }}>Nominal</span>
+            <NeoStepper
+              label="Nominal uang saku rutin"
+              value={draftLimits.routineAmount}
+              step={100000}
+              min={100000}
+              max={1500000}
+              onChange={(v) => patchDraft({ routineAmount: v })}
+            />
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            <span style={{ fontSize: '12px', fontWeight: 700 }}>Jadwal</span>
+            <NeoQuickChips<ChildLimits['routineSchedule']>
+              compact
+              ariaLabel="Jadwal pengiriman uang saku rutin"
+              options={[
+                { label: 'Setiap Senin', value: 'Setiap Senin' },
+                { label: 'Setiap Jumat', value: 'Setiap Jumat' },
+                { label: 'Tanggal 1', value: 'Tanggal 1' },
+              ]}
+              selected={draftLimits.routineSchedule}
+              onSelect={(v) => patchDraft({ routineSchedule: v })}
+            />
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+            <span style={{ fontSize: '12.5px', fontWeight: 700 }}>Kirim otomatis</span>
+            <NeoToggle
+              checked={draftLimits.routineAuto}
+              onChange={() => patchDraft({ routineAuto: !draftLimits.routineAuto })}
+              ariaLabel="Kirim otomatis"
+            />
+          </div>
+        </NeoCard>
+
+        <NeoCard variant="surface" padding="16px" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          <strong style={{ fontSize: '13.5px', fontWeight: 900 }}>Aturan & Notifikasi</strong>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+            <span style={{ fontSize: '12.5px', fontWeight: 700 }}>Wajib unggah struk</span>
+            <NeoToggle
+              checked={draftLimits.requireReceipt}
+              onChange={() => patchDraft({ requireReceipt: !draftLimits.requireReceipt })}
+              ariaLabel="Wajib unggah struk"
+            />
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+            <span style={{ fontSize: '12.5px', fontWeight: 700 }}>Notifikasi tiap transaksi</span>
+            <NeoToggle
+              checked={draftLimits.notifyEveryTx}
+              onChange={() => patchDraft({ notifyEveryTx: !draftLimits.notifyEveryTx })}
+              ariaLabel="Notifikasi tiap transaksi"
+            />
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+            <span style={{ fontSize: '12.5px', fontWeight: 700 }}>Blokir jika struk telat 24 jam</span>
+            <NeoToggle
+              checked={draftLimits.blockLateReceipt}
+              onChange={() => patchDraft({ blockLateReceipt: !draftLimits.blockLateReceipt })}
+              ariaLabel="Blokir jika struk telat 24 jam"
+            />
+          </div>
+        </NeoCard>
+      </div>
+
+      {/* Sticky Action Dock Above Bottom Navigation */}
+      <div className="neo-foot-dock" style={{ paddingBottom: '10px' }}>
+        <NeoButton
+          variant="primary"
+          disabled={!isLimitsDirty}
+          icon={<Check size={16} strokeWidth={3} />}
+          onClick={() => {
+            updateLimits(selectedChildId, draftLimits);
+            showToast(`Perubahan aturan ${child.name} berhasil disimpan!`);
+          }}
+        >
+          {isLimitsDirty ? `Simpan Perubahan (${child.name})` : 'Semua Aturan Tersimpan'}
+        </NeoButton>
+      </div>
+      <NeoBottomNav role="ortu" current="B9" />
+    </div>
+  );
+};
