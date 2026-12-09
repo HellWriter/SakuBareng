@@ -7,3 +7,4 @@ export * from './NeoBottomNav';
 export * from './NeoHeader';
 export * from './NeoStarburst';
 export * from './NeoCharts';
+export * from './NeoChildSwitcher';

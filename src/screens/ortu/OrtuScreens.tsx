@@ -24,6 +24,7 @@ import {
   NeoBottomNav,
   NeoButton,
   NeoCard,
+  NeoChildSwitcher,
   NeoCurrencyInput,
   NeoHeader,
   NeoInput,
@@ -169,38 +170,11 @@ export const OrtuScreens: React.FC = () => {
   };
 
   const ChildSwitcher = () => (
-    <div role="group" aria-label="Pilih akun anak" style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-      {(['raka', 'nayla'] as ChildId[]).map((cid) => {
-        const c = childrenMap[cid];
-        const active = cid === selectedChildId;
-        return (
-          <button
-            key={cid}
-            type="button"
-            aria-pressed={active}
-            onClick={() => setSelectedChildId(cid)}
-            className="neo-pressable neo-hit-44"
-            style={{
-              minHeight: '40px',
-              padding: '8px 14px',
-              borderRadius: 'var(--r-pill)',
-              border: 'var(--border-ctl)',
-              background: active ? 'var(--neo-ink)' : 'var(--neo-surface)',
-              color: active ? '#FFFFFF' : 'var(--neo-ink)',
-              fontSize: '12px',
-              fontWeight: 800,
-              whiteSpace: 'nowrap',
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              textAlign: 'center',
-            }}
-          >
-            {c.name} • {c.level}
-          </button>
-        );
-      })}
-    </div>
+    <NeoChildSwitcher
+      childrenMap={childrenMap}
+      selectedChildId={selectedChildId}
+      onSelect={setSelectedChildId}
+    />
   );
 
   if (screen === 'B1') {
