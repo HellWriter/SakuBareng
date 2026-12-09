@@ -30,6 +30,8 @@ export interface Transaction {
   dayGroup: 'Hari ini' | 'Kemarin' | 'Minggu ini';
   method:
     | 'Pembayaran QRIS'
+    | 'QRIS Tampil'
+    | 'Virtual Account'
     | 'Transfer Keluarga'
     | 'Transfer Bank'
     | 'Uang Saku Otomatis'
@@ -74,15 +76,13 @@ export interface ChildLimits {
   requireReceipt: boolean;
   notifyEveryTx: boolean;
   blockLateReceipt: boolean;
-  allowQris: boolean;
-  allowBankTransfer: boolean;
 }
 
-export type PaymentMethodType = 'bank' | 'ewallet' | 'card' | 'qris' | 'wallet';
+export type PaymentMethodType = 'bank' | 'ewallet' | 'card';
 
 export interface PaymentMethodItem {
   id: string;
-  owner: 'ortu' | 'anak';
+  owner: 'ortu';
   type: PaymentMethodType;
   provider: string;
   accountLabel: string;
@@ -90,7 +90,6 @@ export interface PaymentMethodItem {
   accent: 'lime' | 'mint' | 'violet' | 'yellow' | 'magenta';
   isDefault: boolean;
   enabled: boolean;
-  parentControlled?: boolean;
 }
 
 export interface ChildProfile {

@@ -45,7 +45,7 @@ const SCREEN_GROUPS: {
       { id: 'A12', name: 'Minta Uang' },
       { id: 'A13', name: 'Terkirim' },
       { id: 'A14', name: 'Statistik' },
-      { id: 'A15', name: 'Metode Bayar' },
+      { id: 'A15', name: 'Bayar VA' },
     ],
   },
   {

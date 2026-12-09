@@ -2,7 +2,6 @@ import React from 'react';
 import { BarChart3, ChevronRight } from 'lucide-react';
 import { NeoBadge } from './NeoBadge';
 import { NeoCard } from './NeoCard';
-import { NeoQuickChips } from './NeoInput';
 import { TODAY_ISO, formatChartK, formatRb, formatRp } from '../../state/mockData';
 import { ChildId, TimeRangePreset, Transaction, TxCategory } from '../../types/sakubareng';
 
@@ -151,152 +150,41 @@ export function buildBarBuckets(
 interface NeoSpendingChartCardProps {
   transactions: Transaction[];
   childId: ChildId;
-  title: string;
-  badgeText: string;
-  preset: TimeRangePreset;
-  onPresetChange: (p: TimeRangePreset) => void;
-  customStart: string;
-  customEnd: string;
-  onCustomStartChange: (v: string) => void;
-  onCustomEndChange: (v: string) => void;
+  title?: string;
   onOpenAnalytics: () => void;
 }
 
 export const NeoSpendingChartCard: React.FC<NeoSpendingChartCardProps> = ({
   transactions,
   childId,
-  title,
-  badgeText,
-  preset,
-  onPresetChange,
-  customStart,
-  customEnd,
-  onCustomStartChange,
-  onCustomEndChange,
+  title = 'Pengeluaran 7 Hari Terakhir',
   onOpenAnalytics,
 }) => {
-  const filtered = filterOutflowsByRange(transactions, childId, preset, customStart, customEnd);
-  const buckets = buildBarBuckets(filtered, preset, customStart, customEnd);
+  const filtered = filterOutflowsByRange(transactions, childId, '1W', '', '');
+  const buckets = buildBarBuckets(filtered, '1W', '', '');
   const totalSpent = filtered.reduce((acc, tx) => acc + Math.abs(tx.amount), 0);
   const maxVal = Math.max(...buckets.map((b) => b.amount), 10_000);
-  const invalidCustom = preset === 'CUSTOM' && (!customStart || !customEnd || customStart > customEnd);
 
   return (
-    <NeoCard variant="surface" padding="16px" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+    <NeoCard variant="surface" padding="12px 14px" style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0 }}>
-          <strong className="truncate" style={{ fontSize: '13.5px', fontWeight: 900 }}>
-            {title}
-          </strong>
-          <NeoBadge color="mint">{badgeText}</NeoBadge>
-        </div>
-        <button
-          type="button"
-          onClick={onOpenAnalytics}
-          className="neo-pressable neo-hit-44"
-          style={{
-            minHeight: '36px',
-            padding: '4px 6px',
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '4px',
-            fontSize: '12px',
-            fontWeight: 800,
-            textDecoration: 'underline',
-            flexShrink: 0,
-          }}
-        >
-          <BarChart3 size={14} strokeWidth={2.75} />
-          <span>Statistik</span>
-          <ChevronRight size={14} strokeWidth={2.75} />
-        </button>
-      </div>
-
-      <NeoQuickChips<TimeRangePreset>
-        compact
-        ariaLabel="Filter rentang waktu pengeluaran"
-        options={TIME_RANGE_OPTIONS}
-        selected={preset}
-        onSelect={onPresetChange}
-      />
-
-      {preset === 'CUSTOM' && (
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
-          <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '11.5px', fontWeight: 700 }}>
-            <span>Dari tanggal</span>
-            <input
-              type="date"
-              value={customStart}
-              max={TODAY_ISO}
-              onChange={(e) => onCustomStartChange(e.target.value)}
-              style={{
-                height: '44px',
-                padding: '0 8px',
-                borderRadius: '10px',
-                border: '2px solid #000',
-                background: 'var(--neo-canvas)',
-                fontSize: '12px',
-                fontWeight: 700,
-              }}
-            />
-          </label>
-          <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '11.5px', fontWeight: 700 }}>
-            <span>Sampai tanggal</span>
-            <input
-              type="date"
-              value={customEnd}
-              max={TODAY_ISO}
-              onChange={(e) => onCustomEndChange(e.target.value)}
-              style={{
-                height: '44px',
-                padding: '0 8px',
-                borderRadius: '10px',
-                border: '2px solid #000',
-                background: 'var(--neo-canvas)',
-                fontSize: '12px',
-                fontWeight: 700,
-              }}
-            />
-          </label>
-        </div>
-      )}
-
-      {invalidCustom && (
-        <div
-          role="alert"
-          style={{
-            padding: '8px 12px',
-            borderRadius: '10px',
-            border: '2px solid #000',
-            background: '#FFE4D9',
-            fontSize: '11.5px',
-            fontWeight: 800,
-          }}
-        >
-          Tanggal mulai tidak boleh melebihi tanggal akhir.
-        </div>
-      )}
-
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '8px' }}>
-        <span style={{ fontSize: '11.5px', fontWeight: 700, color: 'var(--neo-muted)' }}>
-          Total pengeluaran ({filtered.length} transaksi)
-        </span>
-        <strong className="tabular-nums" style={{ fontSize: '14.5px', fontWeight: 900 }}>
-          {formatRp(totalSpent)}
+        <strong className="truncate" style={{ fontSize: '13px', fontWeight: 900 }}>
+          {title}
         </strong>
+        <NeoBadge color="mint">{formatRp(totalSpent)}</NeoBadge>
       </div>
 
       <div
         className="neo-chart"
-        style={{ gridTemplateColumns: `repeat(${buckets.length}, 1fr)` }}
+        style={{ height: '72px', gridTemplateColumns: 'repeat(7, 1fr)', paddingTop: '2px' }}
         role="img"
-        aria-label={`Grafik ${title} ${badgeText}`}
+        aria-label={`Grafik ${title}`}
       >
         {buckets.map((b) => {
           const valK = Math.round(b.amount / 1000);
-          const barH = b.amount === 0 ? 8 : Math.max(14, Math.round((b.amount / maxVal) * 56));
+          const barH = b.amount === 0 ? 6 : Math.max(10, Math.round((b.amount / maxVal) * 36));
           return (
-            <div key={b.label} className="neo-chart-col">
+            <div key={b.label} className="neo-chart-col" style={{ gap: '2px' }}>
               <span
                 className="tabular-nums truncate"
                 style={{
@@ -322,6 +210,30 @@ export const NeoSpendingChartCard: React.FC<NeoSpendingChartCardProps> = ({
           );
         })}
       </div>
+
+      <button
+        type="button"
+        onClick={onOpenAnalytics}
+        className="neo-pressable neo-hit-44"
+        style={{
+          width: '100%',
+          minHeight: '38px',
+          padding: '6px 10px',
+          borderRadius: '10px',
+          border: '2px solid #000000',
+          background: 'var(--neo-canvas)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: '6px',
+          fontSize: '12px',
+          fontWeight: 800,
+        }}
+      >
+        <BarChart3 size={14} strokeWidth={2.75} />
+        <span>Lihat Statistik Lengkap</span>
+        <ChevronRight size={14} strokeWidth={2.75} />
+      </button>
     </NeoCard>
   );
 };

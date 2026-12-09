@@ -63,8 +63,6 @@ export const INITIAL_CHILDREN: Record<ChildId, ChildProfile> = {
       requireReceipt: true,
       notifyEveryTx: true,
       blockLateReceipt: false,
-      allowQris: true,
-      allowBankTransfer: true,
     },
     remindReceipt: true,
     remindLimitLow: true,
@@ -87,8 +85,6 @@ export const INITIAL_CHILDREN: Record<ChildId, ChildProfile> = {
       requireReceipt: true,
       notifyEveryTx: true,
       blockLateReceipt: false,
-      allowQris: true,
-      allowBankTransfer: true,
     },
     remindReceipt: true,
     remindLimitLow: true,
@@ -139,53 +135,6 @@ export const INITIAL_PAYMENT_METHODS: PaymentMethodItem[] = [
     accent: 'violet',
     isDefault: false,
     enabled: true,
-  },
-  {
-    id: 'pm-anak-1',
-    owner: 'anak',
-    type: 'wallet',
-    provider: 'Saldo Uang Saku',
-    accountLabel: 'Sumber dana utama',
-    holderName: 'Dompet SakuBareng',
-    accent: 'lime',
-    isDefault: true,
-    enabled: true,
-  },
-  {
-    id: 'pm-anak-2',
-    owner: 'anak',
-    type: 'qris',
-    provider: 'QRIS SakuBareng',
-    accountLabel: 'Aktif di semua merchant QRIS',
-    holderName: 'QRIS Nasional',
-    accent: 'mint',
-    isDefault: false,
-    enabled: true,
-    parentControlled: true,
-  },
-  {
-    id: 'pm-anak-3',
-    owner: 'anak',
-    type: 'bank',
-    provider: 'Transfer Rekening Bank',
-    accountLabel: 'Terkontrol limit Orang Tua',
-    holderName: 'BI-FAST Bank Umum',
-    accent: 'magenta',
-    isDefault: false,
-    enabled: true,
-    parentControlled: true,
-  },
-  {
-    id: 'pm-anak-4',
-    owner: 'anak',
-    type: 'ewallet',
-    provider: 'E-Wallet Terhubung (GoPay)',
-    accountLabel: 'Izin Orang Tua',
-    holderName: 'Perlu aktivasi wali',
-    accent: 'yellow',
-    isDefault: false,
-    enabled: false,
-    parentControlled: true,
   },
 ];
 
@@ -575,4 +524,17 @@ export function formatChartK(valK: number): string {
     return `${Number.isInteger(jt) ? jt : jt.toFixed(1).replace('.0', '')}jt`;
   }
   return `${valK}rb`;
+}
+
+export function getBalanceFontSize(amount: number, tier: 'hero' | 'stat' = 'hero'): string {
+  const abs = Math.abs(Math.round(amount));
+  if (tier === 'hero') {
+    if (abs >= 100_000_000) return '20px';
+    if (abs >= 10_000_000) return '23px';
+    return '27px';
+  }
+  if (abs >= 100_000_000) return '12.5px';
+  if (abs >= 10_000_000) return '13.5px';
+  if (abs >= 1_000_000) return '15px';
+  return '16px';
 }

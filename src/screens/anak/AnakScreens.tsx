@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   AlertTriangle,
   ArrowDownLeft,
@@ -6,19 +6,17 @@ import {
   Camera,
   Check,
   ChevronRight,
+  Clock,
   CreditCard,
-  Landmark,
-  Lock,
   LogOut,
-  PieChart,
   Plus,
   PlusCircle,
   QrCode,
   Receipt,
+  RefreshCw,
   Send,
-  ShieldCheck,
+  Store,
   Upload,
-  Wallet,
 } from 'lucide-react';
 import {
   NeoBadge,
@@ -41,8 +39,33 @@ import {
   summarizeCategories,
 } from '../../components/neo';
 import { useApp } from '../../state/AppContext';
-import { TODAY_ISO, formatRb, formatRp } from '../../state/mockData';
+import { TODAY_ISO, formatRb, formatRp, getBalanceFontSize } from '../../state/mockData';
 import { ChildId, RequestCategory, TimeRangePreset, TxCategory } from '../../types/sakubareng';
+
+const CPM_QR_MATRIX = [
+  '11111110101001111111',
+  '10000010011101000001',
+  '10111010110001011101',
+  '10111010001011011101',
+  '10111010101101011101',
+  '10000010110101000001',
+  '11111110101011111111',
+  '00000000110010000000',
+  '10110111011011010110',
+  '01001000100100101001',
+  '11010110111011011010',
+  '00101001001100100101',
+  '10111101100110111011',
+  '00000000101010100100',
+  '11111110110101011010',
+  '10000010001110100101',
+  '10111010110011011100',
+  '10111010011001101011',
+  '10000010100110010101',
+  '11111110111010111010',
+];
+
+const BARCODE_WIDTHS = [3, 1, 2, 1, 4, 2, 1, 3, 1, 2, 3, 1, 1, 2, 4, 1, 2, 1, 3, 2, 1, 2, 3, 1, 4, 1, 2, 2, 1, 3, 1, 2, 1, 3];
 
 export const AnakScreens: React.FC = () => {
   const {
@@ -55,7 +78,6 @@ export const AnakScreens: React.FC = () => {
     transactions,
     goals,
     requests,
-    paymentMethods,
     activeTxId,
     setActiveTxId,
     activeGoalId,
@@ -63,11 +85,14 @@ export const AnakScreens: React.FC = () => {
     lastAction,
     setReceiptModalTxId,
     setLogoutConfirmOpen,
+    qrisTab,
+    setQrisTab,
     validateOutflow,
     payQris,
+    payQrisCpm,
+    payVirtualAccount,
     sendTransfer,
     sendBankTransfer,
-    setDefaultPaymentMethod,
     uploadReceipt,
     depositGoal,
     createGoal,
@@ -85,6 +110,19 @@ export const AnakScreens: React.FC = () => {
   const [receiptPhotoReady, setReceiptPhotoReady] = useState(false);
 
   const [qrisAmount, setQrisAmount] = useState(18000);
+  const [cpmMerchant, setCpmMerchant] = useState('Indomaret');
+  const [cpmAmount, setCpmAmount] = useState(24500);
+  const [cpmToken, setCpmToken] = useState('9360 0914 •••• 7742');
+  const [cpmCountdown, setCpmCountdown] = useState('02:45');
+
+  const [vaService, setVaService] = useState('Shopee');
+  const [vaBank, setVaBank] = useState('BCA VA');
+  const [vaNumber, setVaNumber] = useState('8806081299201142');
+  const [vaAmount, setVaAmount] = useState(55000);
+  const [vaDesc, setVaDesc] = useState('Pesanan Alat Tulis & Flashdisk');
+  const [vaVerified, setVaVerified] = useState(true);
+  const [vaStage, setVaStage] = useState<'input' | 'confirm'>('input');
+
   const [tfRecipient, setTfRecipient] = useState<'ortu' | 'adik'>('adik');
   const [tfMode, setTfMode] = useState<'keluarga' | 'bank'>('keluarga');
   const [bankName, setBankName] = useState('BCA');
@@ -107,6 +145,12 @@ export const AnakScreens: React.FC = () => {
   const [customStart, setCustomStart] = useState('2026-11-15');
   const [customEnd, setCustomEnd] = useState(TODAY_ISO);
   const [pieCatFilter, setPieCatFilter] = useState<TxCategory | null>(null);
+
+  useEffect(() => {
+    if (screen !== 'A15') {
+      setVaStage('input');
+    }
+  }, [screen]);
 
   const handleTxTap = (txId: string, isOutflow: boolean, hasReceipt: boolean) => {
     if (isOutflow && !hasReceipt) {
@@ -163,12 +207,15 @@ export const AnakScreens: React.FC = () => {
               </div>
               <button
                 type="button"
-                onClick={() => go('A15')}
+                onClick={() => {
+                  setQrisTab('tampil');
+                  go('A5');
+                }}
                 className="neo-pressable neo-hit-44"
                 style={{
                   display: 'inline-flex',
                   alignItems: 'center',
-                  gap: '2px',
+                  gap: '4px',
                   padding: '4px 10px',
                   borderRadius: 'var(--r-pill)',
                   border: '2px solid #000000',
@@ -179,18 +226,19 @@ export const AnakScreens: React.FC = () => {
                   flexShrink: 0,
                 }}
               >
-                <span>Metode Bayar</span>
-                <ChevronRight size={13} strokeWidth={2.75} />
+                <QrCode size={13} strokeWidth={2.75} />
+                <span>QR Tampil</span>
               </button>
             </div>
             <div
-              className="tabular-nums truncate"
+              className="tabular-nums"
               style={{
-                fontSize: child.saldo >= 10_000_000 ? '24px' : '28px',
+                fontSize: getBalanceFontSize(child.saldo, 'hero'),
                 fontWeight: 900,
                 letterSpacing: '-0.03em',
                 lineHeight: 1.15,
                 margin: '6px 0 12px',
+                wordBreak: 'break-word',
               }}
             >
               {formatRp(child.saldo)}
@@ -219,15 +267,38 @@ export const AnakScreens: React.FC = () => {
           {/* 4 Quick Actions (>=48x48dp circular touch targets, single Tabungan entry via BottomNav) */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '8px' }}>
             {[
-              { label: 'Bayar QRIS', bg: 'var(--neo-mint)', icon: <QrCode size={20} strokeWidth={2.5} />, to: 'A5' as const },
-              { label: 'Transfer', bg: 'var(--neo-magenta)', icon: <Send size={20} strokeWidth={2.5} />, to: 'A7' as const },
-              { label: 'Minta Uang', bg: 'var(--neo-yellow)', icon: <PlusCircle size={20} strokeWidth={2.5} />, to: 'A12' as const },
-              { label: 'Statistik', bg: 'var(--neo-violet)', icon: <PieChart size={20} strokeWidth={2.5} />, to: 'A14' as const },
+              {
+                label: 'Bayar QRIS',
+                bg: 'var(--neo-mint)',
+                icon: <QrCode size={20} strokeWidth={2.5} />,
+                action: () => {
+                  setQrisTab('scan');
+                  go('A5');
+                },
+              },
+              {
+                label: 'Bayar VA',
+                bg: 'var(--neo-violet)',
+                icon: <CreditCard size={20} strokeWidth={2.5} />,
+                action: () => go('A15'),
+              },
+              {
+                label: 'Transfer',
+                bg: 'var(--neo-magenta)',
+                icon: <Send size={20} strokeWidth={2.5} />,
+                action: () => go('A7'),
+              },
+              {
+                label: 'Minta Uang',
+                bg: 'var(--neo-yellow)',
+                icon: <PlusCircle size={20} strokeWidth={2.5} />,
+                action: () => go('A12'),
+              },
             ].map((act) => (
               <button
                 key={act.label}
                 type="button"
-                onClick={() => go(act.to)}
+                onClick={act.action}
                 className="neo-pressable"
                 style={{
                   display: 'flex',
@@ -257,18 +328,11 @@ export const AnakScreens: React.FC = () => {
             ))}
           </div>
 
-          {/* Multi-Range Spending Chart Card */}
+          {/* Compact 7-Day Spending Chart Card */}
           <NeoSpendingChartCard
             transactions={transactions}
             childId={activeAnakId}
-            title="Grafik Pengeluaran Kamu"
-            badgeText={child.name}
-            preset={chartPreset}
-            onPresetChange={setChartPreset}
-            customStart={customStart}
-            customEnd={customEnd}
-            onCustomStartChange={setCustomStart}
-            onCustomEndChange={setCustomEnd}
+            title="Pengeluaran 7 Hari Terakhir"
             onOpenAnalytics={() => {
               setPieCatFilter(null);
               go('A14');
@@ -544,42 +608,6 @@ export const AnakScreens: React.FC = () => {
             <NeoBadge color="lime">Aktif</NeoBadge>
           </NeoCard>
 
-          <NeoCard
-            variant="surface"
-            padding="16px"
-            onClick={() => go('A15')}
-            style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
-              <span
-                style={{
-                  width: '40px',
-                  height: '40px',
-                  borderRadius: '12px',
-                  border: '2px solid #000',
-                  background: 'var(--neo-mint)',
-                  display: 'grid',
-                  placeItems: 'center',
-                  flexShrink: 0,
-                }}
-              >
-                <CreditCard size={18} strokeWidth={2.5} />
-              </span>
-              <div style={{ minWidth: 0 }}>
-                <strong className="truncate" style={{ display: 'block', fontSize: '14px', fontWeight: 900 }}>
-                  Metode Pembayaran Kamu
-                </strong>
-                <div className="truncate" style={{ fontSize: '11.5px', fontWeight: 600, color: 'var(--neo-muted)' }}>
-                  Saldo Uang Saku, QRIS & Transfer Bank
-                </div>
-              </div>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
-              <NeoBadge color="lime">Aktif</NeoBadge>
-              <ChevronRight size={16} strokeWidth={2.75} />
-            </div>
-          </NeoCard>
-
           <NeoCard variant="surface" padding="16px" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
             <strong style={{ fontSize: '14px', fontWeight: 900 }}>Aturan dari {family.parentName}</strong>
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12.5px' }}>
@@ -637,89 +665,282 @@ export const AnakScreens: React.FC = () => {
 
   if (screen === 'A5') {
     const remainingDaily = Math.max(0, child.limits.daily - child.spentToday);
-    const validationErr = !child.limits.allowQris
-      ? `Pembayaran QRIS dinonaktifkan oleh ${family.parentName}.`
-      : validateOutflow(qrisAmount);
+    const activeAmount = qrisTab === 'scan' ? qrisAmount : cpmAmount;
+    const validationErr = validateOutflow(activeAmount);
+
+    const handleRefreshCpm = () => {
+      const rand4 = Math.floor(1000 + Math.random() * 9000);
+      setCpmToken(`9360 0914 •••• ${rand4}`);
+      setCpmCountdown('03:00');
+      showToast('Kode QRIS Tampil diperbarui!');
+    };
 
     return (
       <div className="neo-screen">
         <NeoHeader
           title="Bayar QRIS"
-          subtitle="Pindai & masukkan nominal tagihan"
+          subtitle={qrisTab === 'scan' ? 'Pindai QR merchant' : 'Tunjukkan QR ke kasir gerai'}
           backTo="A1"
-          rightSlot={<NeoSplitBadge left="QRIS" right="STATIS" color="mint" />}
+          rightSlot={<NeoSplitBadge left="QRIS" right={qrisTab === 'scan' ? 'SCAN' : 'TAMPIL'} color="mint" />}
         />
         <div className="neo-scroll-body">
-          <div className="neo-scanner-box">
-            <div className="neo-viewfinder">
-              <span className="neo-vf-corner tl" />
-              <span className="neo-vf-corner tr" />
-              <span className="neo-vf-corner bl" />
-              <span className="neo-vf-corner br" />
-              <QrCode size={52} strokeWidth={1.8} color="#BEFF6C" />
-            </div>
-            <span style={{ fontSize: '12px', fontWeight: 700, color: '#E4E4E7' }}>
-              Arahkan kamera ke kode QRIS merchant
-            </span>
+          {/* Symmetrical 2-Tab Switcher: Scan QRIS vs QRIS Tampil */}
+          <div
+            role="group"
+            aria-label="Mode pembayaran QRIS"
+            style={{
+              display: 'grid',
+              gridTemplateColumns: '1fr 1fr',
+              gap: '4px',
+              padding: '4px',
+              borderRadius: '14px',
+              border: 'var(--border-ctl)',
+              background: 'var(--neo-surface)',
+            }}
+          >
+            {[
+              { key: 'scan' as const, label: 'Scan QRIS' },
+              { key: 'tampil' as const, label: 'QRIS Tampil' },
+            ].map((tab) => {
+              const active = qrisTab === tab.key;
+              return (
+                <button
+                  key={tab.key}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setQrisTab(tab.key)}
+                  className="neo-pressable"
+                  style={{
+                    minHeight: '44px',
+                    borderRadius: '10px',
+                    border: active ? '2px solid #000000' : '2px solid transparent',
+                    background: active ? 'var(--neo-mint)' : 'transparent',
+                    fontSize: '12.5px',
+                    fontWeight: 900,
+                    display: 'grid',
+                    placeItems: 'center',
+                    textAlign: 'center',
+                  }}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
           </div>
 
-          <NeoCard variant="surface" padding="16px" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-              <strong style={{ fontSize: '14px', fontWeight: 900 }}>Detail Pembayaran</strong>
-              <NeoBadge color="lime">Terverifikasi</NeoBadge>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12.5px' }}>
-              <span style={{ fontWeight: 600, color: 'var(--neo-muted)' }}>Merchant</span>
-              <strong>Kantin Kampus Amikom</strong>
-            </div>
-
-            <NeoCurrencyInput
-              label="Nominal Tagihan"
-              rightTag={`Saldo ${formatRb(child.saldo)}`}
-              value={qrisAmount}
-              onChange={setQrisAmount}
-              accentBg={validationErr ? '#FFE4D9' : 'var(--neo-canvas)'}
-            />
-
-            <NeoQuickChips
-              compact
-              ariaLabel="Pilihan cepat nominal QRIS"
-              options={[
-                { label: 'Rp 15rb', value: 15000 },
-                { label: 'Rp 18rb', value: 18000 },
-                { label: 'Rp 25rb', value: 25000 },
-                { label: 'Rp 50rb', value: 50000 },
-              ]}
-              selected={qrisAmount}
-              onSelect={setQrisAmount}
-            />
-
-            {validationErr && (
-              <div
-                role="alert"
-                style={{
-                  padding: '8px 12px',
-                  borderRadius: '12px',
-                  border: '2px solid #000',
-                  background: 'var(--neo-orange)',
-                  fontSize: '12px',
-                  fontWeight: 800,
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '8px',
-                }}
-              >
-                <AlertTriangle size={15} strokeWidth={2.5} style={{ flexShrink: 0 }} />
-                <span>{validationErr}</span>
+          {qrisTab === 'scan' ? (
+            <>
+              <div className="neo-scanner-box">
+                <div className="neo-viewfinder">
+                  <span className="neo-vf-corner tl" />
+                  <span className="neo-vf-corner tr" />
+                  <span className="neo-vf-corner bl" />
+                  <span className="neo-vf-corner br" />
+                  <QrCode size={52} strokeWidth={1.8} color="#BEFF6C" />
+                </div>
+                <span style={{ fontSize: '12px', fontWeight: 700, color: '#E4E4E7' }}>
+                  Arahkan kamera ke kode QRIS merchant
+                </span>
               </div>
-            )}
 
-            <hr className="neo-divider" />
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12.5px' }}>
-              <span style={{ fontWeight: 600, color: 'var(--neo-muted)' }}>Sisa limit hari ini</span>
-              <strong className="tabular-nums">{formatRp(remainingDaily)}</strong>
-            </div>
-          </NeoCard>
+              <NeoCard variant="surface" padding="16px" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                  <strong style={{ fontSize: '14px', fontWeight: 900 }}>Detail Pembayaran</strong>
+                  <NeoBadge color="lime">Terverifikasi</NeoBadge>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12.5px' }}>
+                  <span style={{ fontWeight: 600, color: 'var(--neo-muted)' }}>Merchant</span>
+                  <strong>Kantin Kampus Amikom</strong>
+                </div>
+
+                <NeoCurrencyInput
+                  label="Nominal Tagihan"
+                  rightTag={`Saldo ${formatRb(child.saldo)}`}
+                  value={qrisAmount}
+                  onChange={setQrisAmount}
+                  accentBg={validationErr ? '#FFE4D9' : 'var(--neo-canvas)'}
+                />
+
+                <NeoQuickChips
+                  compact
+                  ariaLabel="Pilihan cepat nominal QRIS"
+                  options={[
+                    { label: 'Rp 15rb', value: 15000 },
+                    { label: 'Rp 18rb', value: 18000 },
+                    { label: 'Rp 25rb', value: 25000 },
+                    { label: 'Rp 50rb', value: 50000 },
+                  ]}
+                  selected={qrisAmount}
+                  onSelect={setQrisAmount}
+                />
+
+                {validationErr && (
+                  <div
+                    role="alert"
+                    style={{
+                      padding: '8px 12px',
+                      borderRadius: '12px',
+                      border: '2px solid #000',
+                      background: 'var(--neo-orange)',
+                      fontSize: '12px',
+                      fontWeight: 800,
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '8px',
+                    }}
+                  >
+                    <AlertTriangle size={15} strokeWidth={2.5} style={{ flexShrink: 0 }} />
+                    <span>{validationErr}</span>
+                  </div>
+                )}
+
+                <hr className="neo-divider" />
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12.5px' }}>
+                  <span style={{ fontWeight: 600, color: 'var(--neo-muted)' }}>Sisa limit hari ini</span>
+                  <strong className="tabular-nums">{formatRp(remainingDaily)}</strong>
+                </div>
+              </NeoCard>
+            </>
+          ) : (
+            <>
+              {/* QRIS Tampil (Customer-Presented QR & 1D Cashier Barcode) */}
+              <NeoCard variant="surface" padding="16px" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', gap: '8px' }}>
+                  <strong style={{ fontSize: '13.5px', fontWeight: 900 }}>Kode Bayar Kasir Kamu</strong>
+                  <NeoBadge color="yellow">
+                    <Clock size={12} strokeWidth={2.75} />
+                    <span>{cpmCountdown}</span>
+                  </NeoBadge>
+                </div>
+
+                <div
+                  style={{
+                    padding: '12px',
+                    borderRadius: '14px',
+                    border: '2.5px solid #000000',
+                    background: '#FFFFFF',
+                    display: 'grid',
+                    placeItems: 'center',
+                  }}
+                >
+                  <svg
+                    width="140"
+                    height="140"
+                    viewBox="0 0 20 20"
+                    role="img"
+                    aria-label={`Kode QRIS Tampil ${child.name}`}
+                  >
+                    <rect width="20" height="20" fill="#FFFFFF" />
+                    {CPM_QR_MATRIX.map((row, rIdx) =>
+                      row.split('').map((cell, cIdx) =>
+                        cell === '1' ? (
+                          <rect
+                            key={`${rIdx}-${cIdx}`}
+                            x={cIdx}
+                            y={rIdx}
+                            width="1"
+                            height="1"
+                            fill="#000000"
+                          />
+                        ) : null
+                      )
+                    )}
+                  </svg>
+                </div>
+
+                {/* 1D Cashier Barcode */}
+                <div
+                  style={{
+                    width: '100%',
+                    padding: '8px 12px',
+                    borderRadius: '12px',
+                    border: '2px solid #000000',
+                    background: 'var(--neo-canvas)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    gap: '6px',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'stretch', justifyContent: 'center', gap: '2px', height: '32px', width: '100%' }}>
+                    {BARCODE_WIDTHS.map((w, idx) => (
+                      <span
+                        key={idx}
+                        style={{
+                          width: `${w}px`,
+                          background: idx % 2 === 0 ? '#000000' : 'transparent',
+                          height: '100%',
+                        }}
+                      />
+                    ))}
+                  </div>
+                  <span className="tabular-nums" style={{ fontSize: '12px', fontWeight: 900, letterSpacing: '0.08em' }}>
+                    {cpmToken}
+                  </span>
+                </div>
+
+                <NeoButton
+                  variant="secondary"
+                  size="sm"
+                  icon={<RefreshCw size={15} strokeWidth={2.5} />}
+                  onClick={handleRefreshCpm}
+                >
+                  Perbarui Kode QR
+                </NeoButton>
+              </NeoCard>
+
+              <NeoCard variant="surface" padding="16px" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <Store size={16} strokeWidth={2.5} />
+                  <strong style={{ fontSize: '13.5px', fontWeight: 900 }}>Gerai / Kasir Pemindai</strong>
+                </div>
+                <NeoQuickChips
+                  compact
+                  ariaLabel="Pilih gerai kasir"
+                  options={[
+                    { label: 'Indomaret', value: 'Indomaret' },
+                    { label: 'Alfamart', value: 'Alfamart' },
+                    { label: 'Koperasi Kampus', value: 'Koperasi Kampus' },
+                  ]}
+                  selected={cpmMerchant}
+                  onSelect={setCpmMerchant}
+                />
+                <NeoCurrencyInput
+                  label="Nominal Tagihan Kasir"
+                  rightTag={`Saldo ${formatRb(child.saldo)}`}
+                  value={cpmAmount}
+                  onChange={setCpmAmount}
+                  accentBg={validationErr ? '#FFE4D9' : 'var(--neo-canvas)'}
+                />
+
+                {validationErr && (
+                  <div
+                    role="alert"
+                    style={{
+                      padding: '8px 12px',
+                      borderRadius: '12px',
+                      border: '2px solid #000',
+                      background: 'var(--neo-orange)',
+                      fontSize: '12px',
+                      fontWeight: 800,
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '8px',
+                    }}
+                  >
+                    <AlertTriangle size={15} strokeWidth={2.5} style={{ flexShrink: 0 }} />
+                    <span>{validationErr}</span>
+                  </div>
+                )}
+
+                <hr className="neo-divider" />
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12.5px' }}>
+                  <span style={{ fontWeight: 600, color: 'var(--neo-muted)' }}>Sisa limit hari ini</span>
+                  <strong className="tabular-nums">{formatRp(remainingDaily)}</strong>
+                </div>
+              </NeoCard>
+            </>
+          )}
         </div>
 
         <div className="neo-foot-dock">
@@ -727,9 +948,17 @@ export const AnakScreens: React.FC = () => {
             variant="primary"
             disabled={Boolean(validationErr)}
             icon={<Check size={18} strokeWidth={3} />}
-            onClick={() => payQris('Kantin Kampus Amikom', qrisAmount)}
+            onClick={() => {
+              if (qrisTab === 'scan') {
+                payQris('Kantin Kampus Amikom', qrisAmount);
+              } else {
+                payQrisCpm(cpmMerchant, cpmAmount, cpmToken);
+              }
+            }}
           >
-            Bayar {formatRp(qrisAmount)}
+            {qrisTab === 'scan'
+              ? `Bayar ${formatRp(qrisAmount)}`
+              : `Konfirmasi Kasir • ${formatRp(cpmAmount)}`}
           </NeoButton>
         </div>
       </div>
@@ -797,9 +1026,6 @@ export const AnakScreens: React.FC = () => {
     const otherChildObj = childrenMap[otherChild];
 
     const cleanBankAcc = bankAccNo.replace(/\D/g, '');
-    const bankBlockedMsg = !child.limits.allowBankTransfer
-      ? `Transfer ke rekening bank dinonaktifkan oleh ${family.parentName}.`
-      : null;
     const baseOutflowErr = validateOutflow(tfAmount);
     const bankFeeErr =
       tfMode === 'bank' && !baseOutflowErr && tfAmount + BI_FAST_FEE > child.saldo
@@ -814,7 +1040,7 @@ export const AnakScreens: React.FC = () => {
 
     const validationErr =
       tfMode === 'bank'
-        ? bankBlockedMsg || bankInputErr || baseOutflowErr || bankFeeErr
+        ? bankInputErr || baseOutflowErr || bankFeeErr
         : baseOutflowErr;
 
     const handleCheckBankAcc = () => {
@@ -1091,7 +1317,7 @@ export const AnakScreens: React.FC = () => {
             <div style={{ fontSize: '11.5px', fontWeight: 800, textTransform: 'uppercase' }}>
               Total Tabungan Kamu
             </div>
-            <div className="tabular-nums truncate" style={{ fontSize: '28px', fontWeight: 900, letterSpacing: '-0.03em', margin: '4px 0 8px' }}>
+            <div className="tabular-nums" style={{ fontSize: getBalanceFontSize(totalSaved, 'hero'), fontWeight: 900, letterSpacing: '-0.03em', margin: '4px 0 8px', wordBreak: 'break-word' }}>
               {formatRp(totalSaved)}
             </div>
             <NeoBadge color="white">Dari {childGoals.length} tujuan aktif</NeoBadge>
@@ -1254,123 +1480,243 @@ export const AnakScreens: React.FC = () => {
   }
 
   if (screen === 'A15') {
-    const anakMethods = paymentMethods.filter((m) => m.owner === 'anak');
-    const isMethodLive = (mId: string, defaultEnabled: boolean) => {
-      if (mId === 'pm-anak-2') return child.limits.allowQris;
-      if (mId === 'pm-anak-3') return child.limits.allowBankTransfer;
-      return defaultEnabled;
+    const remainingDaily = Math.max(0, child.limits.daily - child.spentToday);
+    const cleanVa = vaNumber.replace(/\D/g, '');
+    const vaInputErr = cleanVa.length < 10 ? 'Masukkan nomor Virtual Account minimal 10 digit.' : null;
+    const vaOutflowErr = validateOutflow(vaAmount);
+    const vaErr = vaInputErr || vaOutflowErr;
+
+    const servicePresets: Record<string, { va: string; desc: string; amount: number }> = {
+      Shopee: { va: '8806081299201142', desc: 'Pesanan Alat Tulis & Flashdisk', amount: 55000 },
+      Traveloka: { va: '8901081244551029', desc: 'Tiket Kereta Lokal Jogja', amount: 40000 },
+      Tokopedia: { va: '8077708123456789', desc: 'Buku Pemrograman Web', amount: 65000 },
+      'Top-Up Game': { va: '8204081277112233', desc: 'Voucher Game Digital', amount: 35000 },
+      'Tagihan Kampus': { va: '9001202604110088', desc: 'Iuran Praktikum Laboratorium', amount: 75000 },
     };
+
+    const handleCheckVa = () => {
+      if (cleanVa.length < 10) {
+        setVaVerified(false);
+        showToast('Nomor Virtual Account minimal 10 digit angka.');
+        return;
+      }
+      const preset = servicePresets[vaService];
+      if (preset && !vaDesc.trim()) {
+        setVaDesc(preset.desc);
+      }
+      setVaVerified(true);
+      showToast(`Tagihan ${vaService} (${vaBank}) ditemukan!`);
+    };
+
+    if (vaStage === 'confirm') {
+      return (
+        <div className="neo-screen">
+          <NeoHeader
+            title="Konfirmasi Pembayaran VA"
+            subtitle={`${vaService} • ${vaBank}`}
+            rightSlot={<NeoBadge color="lime">Gratis Admin</NeoBadge>}
+          />
+          <div className="neo-scroll-body">
+            <NeoCard variant="violet" padding="16px" style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+              <span style={{ fontSize: '11.5px', fontWeight: 800, textTransform: 'uppercase' }}>
+                Total Pembayaran VA
+              </span>
+              <div
+                className="tabular-nums"
+                style={{
+                  fontSize: getBalanceFontSize(vaAmount, 'hero'),
+                  fontWeight: 900,
+                  letterSpacing: '-0.03em',
+                  wordBreak: 'break-word',
+                }}
+              >
+                {formatRp(vaAmount)}
+              </div>
+              <span style={{ fontSize: '12px', fontWeight: 700 }}>
+                {vaService} • {vaDesc.trim() || 'Pembayaran layanan digital'}
+              </span>
+            </NeoCard>
+
+            <NeoCard variant="surface" padding="16px" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              <strong style={{ fontSize: '13.5px', fontWeight: 900 }}>Rincian Virtual Account</strong>
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', fontSize: '12.5px' }}>
+                <span style={{ color: 'var(--neo-muted)', fontWeight: 600 }}>Layanan / E-Commerce</span>
+                <strong>{vaService}</strong>
+              </div>
+              <hr className="neo-divider" />
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', fontSize: '12.5px' }}>
+                <span style={{ color: 'var(--neo-muted)', fontWeight: 600 }}>Penyedia VA</span>
+                <strong>{vaBank}</strong>
+              </div>
+              <hr className="neo-divider" />
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', fontSize: '12.5px' }}>
+                <span style={{ color: 'var(--neo-muted)', fontWeight: 600 }}>Nomor VA</span>
+                <strong className="tabular-nums">{cleanVa}</strong>
+              </div>
+              <hr className="neo-divider" />
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', fontSize: '12.5px' }}>
+                <span style={{ color: 'var(--neo-muted)', fontWeight: 600 }}>Biaya Admin</span>
+                <strong>Gratis</strong>
+              </div>
+            </NeoCard>
+
+            <NeoCard variant="grey" padding="12px 16px" style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12.5px' }}>
+                <span style={{ fontWeight: 600 }}>Sumber Dana</span>
+                <strong>Saldo Uang Saku Kamu</strong>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12.5px' }}>
+                <span style={{ fontWeight: 600 }}>Sisa Saldo Setelah Bayar</span>
+                <strong className="tabular-nums">{formatRp(Math.max(0, child.saldo - vaAmount))}</strong>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12.5px' }}>
+                <span style={{ fontWeight: 600 }}>Sisa limit hari ini</span>
+                <strong className="tabular-nums">{formatRp(Math.max(0, remainingDaily - vaAmount))}</strong>
+              </div>
+            </NeoCard>
+          </div>
+          <div className="neo-foot-dock">
+            <NeoButton
+              variant="primary"
+              icon={<Check size={18} strokeWidth={3} />}
+              onClick={() => payVirtualAccount(vaBank, vaService, cleanVa, vaAmount)}
+            >
+              Bayar VA Sekarang • {formatRp(vaAmount)}
+            </NeoButton>
+            <NeoButton variant="secondary" size="sm" onClick={() => setVaStage('input')}>
+              Ubah Nomor / Nominal
+            </NeoButton>
+          </div>
+        </div>
+      );
+    }
 
     return (
       <div className="neo-screen">
         <NeoHeader
-          title="Metode Pembayaran"
-          subtitle="Sumber dana & kanal transaksi kamu"
-          backTo="A4"
+          title="Bayar Virtual Account"
+          subtitle="E-commerce, tiket & layanan digital"
+          backTo="A1"
+          rightSlot={<NeoBadge color="violet">VA</NeoBadge>}
         />
         <div className="neo-scroll-body">
-          <NeoCard variant="lime" padding="16px" style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <span
-              style={{
-                width: '44px',
-                height: '44px',
-                borderRadius: '12px',
-                border: '2px solid #000',
-                background: '#FFFFFF',
-                display: 'grid',
-                placeItems: 'center',
-                flexShrink: 0,
+          <NeoCard variant="surface" padding="16px" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <strong style={{ fontSize: '13.5px', fontWeight: 900 }}>Layanan / E-Commerce</strong>
+            <NeoQuickChips
+              compact
+              ariaLabel="Pilih layanan pembayaran VA"
+              options={[
+                { label: 'Shopee', value: 'Shopee' },
+                { label: 'Traveloka', value: 'Traveloka' },
+                { label: 'Tokopedia', value: 'Tokopedia' },
+                { label: 'Top-Up Game', value: 'Top-Up Game' },
+                { label: 'Tagihan Kampus', value: 'Tagihan Kampus' },
+              ]}
+              selected={vaService}
+              onSelect={(srv) => {
+                setVaService(srv);
+                const p = servicePresets[srv];
+                if (p) {
+                  setVaNumber(p.va);
+                  setVaDesc(p.desc);
+                  setVaAmount(p.amount);
+                  setVaVerified(true);
+                }
               }}
-            >
-              <ShieldCheck size={20} strokeWidth={2.5} />
-            </span>
-            <div style={{ minWidth: 0 }}>
-              <strong style={{ display: 'block', fontSize: '13.5px', fontWeight: 900 }}>
-                Terkoneksi ke Pengawasan {family.parentName}
-              </strong>
-              <div style={{ fontSize: '11.5px', fontWeight: 700 }}>
-                Limit harian {formatRp(child.limits.daily)} • Per transaksi {formatRp(child.limits.perTx)}
-              </div>
-            </div>
+            />
+
+            <strong style={{ fontSize: '13px', fontWeight: 900 }}>Bank Penyedia Virtual Account</strong>
+            <NeoQuickChips
+              compact
+              ariaLabel="Pilih bank penyedia VA"
+              options={[
+                { label: 'BCA VA', value: 'BCA VA' },
+                { label: 'Mandiri VA', value: 'Mandiri VA' },
+                { label: 'BRI VA', value: 'BRI VA' },
+                { label: 'BNI VA', value: 'BNI VA' },
+              ]}
+              selected={vaBank}
+              onSelect={setVaBank}
+            />
+
+            <NeoInput
+              label="Nomor Virtual Account"
+              inputMode="numeric"
+              rightHint="Cek Tagihan"
+              onRightAction={handleCheckVa}
+              placeholder="Masukkan minimal 10 digit VA"
+              value={vaNumber}
+              onChange={(e) => {
+                setVaNumber(e.target.value.replace(/\D/g, '').slice(0, 18));
+                setVaVerified(false);
+              }}
+            />
+            {vaVerified && (
+              <NeoBadge color="lime" style={{ alignSelf: 'flex-start' }}>
+                Tagihan {vaService} terverifikasi
+              </NeoBadge>
+            )}
+            <NeoInput
+              label="Keterangan Tagihan"
+              value={vaDesc}
+              onChange={(e) => setVaDesc(e.target.value)}
+            />
           </NeoCard>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-            {anakMethods.map((m) => {
-              const liveEnabled = isMethodLive(m.id, m.enabled);
-              const canSetDefault = liveEnabled && (m.type === 'wallet' || m.type === 'qris');
-              return (
-                <NeoCard
-                  key={m.id}
-                  variant={m.isDefault ? 'mint' : 'surface'}
-                  padding="16px"
-                  style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                    <span
-                      style={{
-                        width: '40px',
-                        height: '40px',
-                        borderRadius: '12px',
-                        border: '2px solid #000',
-                        background: m.isDefault ? '#FFFFFF' : `var(--neo-${m.accent})`,
-                        display: 'grid',
-                        placeItems: 'center',
-                        flexShrink: 0,
-                      }}
-                    >
-                      {m.type === 'wallet' ? (
-                        <Wallet size={18} strokeWidth={2.5} />
-                      ) : m.type === 'qris' ? (
-                        <QrCode size={18} strokeWidth={2.5} />
-                      ) : m.type === 'bank' ? (
-                        <Landmark size={18} strokeWidth={2.5} />
-                      ) : (
-                        <CreditCard size={18} strokeWidth={2.5} />
-                      )}
-                    </span>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <strong className="truncate" style={{ display: 'block', fontSize: '14px', fontWeight: 900 }}>
-                        {m.provider}
-                      </strong>
-                      <div className="truncate" style={{ fontSize: '11.5px', fontWeight: 600, color: 'var(--neo-muted)' }}>
-                        {m.accountLabel}
-                      </div>
-                    </div>
-                    <NeoBadge color={liveEnabled ? 'lime' : 'orange'}>
-                      {liveEnabled ? 'Aktif' : 'Nonaktif'}
-                    </NeoBadge>
-                  </div>
+          <NeoCurrencyInput
+            label="Nominal Tagihan VA"
+            rightTag={`Saldo ${formatRb(child.saldo)}`}
+            value={vaAmount}
+            onChange={setVaAmount}
+            accentBg={vaErr ? '#FFE4D9' : 'var(--neo-surface)'}
+          />
+          <NeoQuickChips
+            compact
+            ariaLabel="Pilihan cepat nominal VA"
+            options={[
+              { label: 'Rp 35rb', value: 35000 },
+              { label: 'Rp 55rb', value: 55000 },
+              { label: 'Rp 75rb', value: 75000 },
+              { label: 'Rp 120rb', value: 120000 },
+            ]}
+            selected={vaAmount}
+            onSelect={setVaAmount}
+          />
 
-                  <hr className="neo-divider" />
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                    {m.parentControlled ? (
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '11.5px', fontWeight: 700, color: 'var(--neo-muted)' }}>
-                        <Lock size={13} strokeWidth={2.5} />
-                        <span>Diatur oleh {family.parentName}</span>
-                      </span>
-                    ) : (
-                      <span style={{ fontSize: '11.5px', fontWeight: 700, color: 'var(--neo-muted)' }}>
-                        Dompet utama kamu
-                      </span>
-                    )}
+          {vaErr && (
+            <div
+              role="alert"
+              style={{
+                padding: '10px 12px',
+                borderRadius: '12px',
+                border: '2px solid #000',
+                background: 'var(--neo-orange)',
+                fontSize: '12px',
+                fontWeight: 800,
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+              }}
+            >
+              <AlertTriangle size={16} strokeWidth={2.5} style={{ flexShrink: 0 }} />
+              <span>{vaErr}</span>
+            </div>
+          )}
 
-                    {m.isDefault ? (
-                      <NeoBadge color="black">Dipakai Utama</NeoBadge>
-                    ) : canSetDefault ? (
-                      <NeoButton
-                        variant="secondary"
-                        size="sm"
-                        fullWidth={false}
-                        onClick={() => setDefaultPaymentMethod(m.id)}
-                      >
-                        Jadikan Pilihan Utama
-                      </NeoButton>
-                    ) : null}
-                  </div>
-                </NeoCard>
-              );
-            })}
-          </div>
+          <NeoCard variant="grey" padding="12px 16px" style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12.5px' }}>
+            <span style={{ fontWeight: 600 }}>Sisa limit hari ini</span>
+            <strong className="tabular-nums">{formatRp(remainingDaily)}</strong>
+          </NeoCard>
+        </div>
+
+        <div className="neo-foot-dock">
+          <NeoButton
+            variant="primary"
+            disabled={Boolean(vaErr)}
+            onClick={() => setVaStage('confirm')}
+          >
+            Lanjut Konfirmasi • {formatRp(vaAmount)}
+          </NeoButton>
         </div>
       </div>
     );
@@ -1456,14 +1802,14 @@ export const AnakScreens: React.FC = () => {
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
             <NeoCard variant="lime" padding="12px" style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
               <span style={{ fontSize: '11.5px', fontWeight: 800 }}>Total Pengeluaran</span>
-              <strong className="tabular-nums truncate" style={{ fontSize: totalOut >= 10_000_000 ? '14px' : '16.5px', fontWeight: 900 }}>
+              <strong className="tabular-nums" style={{ fontSize: getBalanceFontSize(totalOut, 'stat'), fontWeight: 900, wordBreak: 'break-word' }}>
                 {formatRp(totalOut)}
               </strong>
               <span style={{ fontSize: '11px', fontWeight: 700 }}>{rangedOutflows.length} transaksi</span>
             </NeoCard>
             <NeoCard variant="surface" padding="12px" style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
               <span style={{ fontSize: '11.5px', fontWeight: 700, color: 'var(--neo-muted)' }}>Rata-rata / Transaksi</span>
-              <strong className="tabular-nums truncate" style={{ fontSize: avgOut >= 10_000_000 ? '14px' : '16.5px', fontWeight: 900 }}>
+              <strong className="tabular-nums" style={{ fontSize: getBalanceFontSize(avgOut, 'stat'), fontWeight: 900, wordBreak: 'break-word' }}>
                 {formatRp(avgOut)}
               </strong>
               <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--neo-muted)' }}>Periode terpilih</span>

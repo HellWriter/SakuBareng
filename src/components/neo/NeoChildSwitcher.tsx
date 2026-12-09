@@ -25,17 +25,9 @@ export const NeoChildSwitcher: React.FC<NeoChildSwitcherProps> = ({
         className="neo-rect-switcher__thumb"
         style={{
           transform: isNayla ? 'translateX(100%)' : 'translateX(0%)',
+          backgroundColor: isNayla ? 'var(--neo-lime)' : 'var(--neo-mint)',
         }}
-      >
-        <div
-          className="neo-rect-switcher__grad neo-rect-switcher__grad--raka"
-          style={{ opacity: isNayla ? 0 : 1 }}
-        />
-        <div
-          className="neo-rect-switcher__grad neo-rect-switcher__grad--nayla"
-          style={{ opacity: isNayla ? 1 : 0 }}
-        />
-      </div>
+      />
 
       {(['raka', 'nayla'] as ChildId[]).map((cid) => {
         const c = childrenMap[cid];

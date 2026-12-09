@@ -59,10 +59,19 @@ interface AppContextValue {
   setReceiptModalTxId: (id: string | null) => void;
   logoutConfirmOpen: boolean;
   setLogoutConfirmOpen: (open: boolean) => void;
+  qrisTab: 'scan' | 'tampil';
+  setQrisTab: (tab: 'scan' | 'tampil') => void;
   // Validators & Interactive actions
   validateOutflow: (amount: number, childId?: ChildId) => string | null;
   hasLateMissingReceipt: (childId?: ChildId) => boolean;
   payQris: (merchant: string, amount: number) => boolean;
+  payQrisCpm: (merchant: string, amount: number, cpmCode: string) => boolean;
+  payVirtualAccount: (
+    bankVa: string,
+    serviceName: string,
+    vaNumber: string,
+    amount: number
+  ) => boolean;
   sendTransfer: (
     recipientName: string,
     recipientChildId: ChildId | null,
@@ -156,6 +165,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [pendingPinReqId, setPendingPinReqId] = useState<string | null>(null);
   const [receiptModalTxId, setReceiptModalTxId] = useState<string | null>(null);
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState<boolean>(false);
+  const [qrisTab, setQrisTab] = useState<'scan' | 'tampil'>('scan');
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -214,10 +224,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const payQris = (merchant: string, amount: number): boolean => {
-    if (!childrenMap[activeAnakId].limits.allowQris) {
-      showToast('Pembayaran QRIS sedang dinonaktifkan oleh orang tua kamu.');
-      return false;
-    }
     const err = validateOutflow(amount, activeAnakId);
     if (err) {
       showToast(err);
@@ -273,6 +279,156 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         { label: 'Nominal', value: formatRp(amount) },
         { label: 'Sumber dana', value: 'Saldo Uang Saku' },
         { label: 'Sisa limit hari ini', value: formatRp(newRemaining) },
+      ],
+      primaryBack: 'A1',
+      primaryLabel: 'Kembali ke Beranda',
+      secondaryGo: { label: 'Lihat Riwayat', screen: 'A2' },
+    });
+    go('A6');
+    return true;
+  };
+
+  const payQrisCpm = (merchant: string, amount: number, cpmCode: string): boolean => {
+    const err = validateOutflow(amount, activeAnakId);
+    if (err) {
+      showToast(err);
+      return false;
+    }
+    const child = childrenMap[activeAnakId];
+    const remainingDaily = Math.max(0, child.limits.daily - child.spentToday);
+    const newRemaining = remainingDaily - amount;
+    const newSaldo = child.saldo - amount;
+    const txId = `tx-cpm-${Date.now()}`;
+    const receiptNo = `CPM-${Math.floor(100000 + Math.random() * 899999)}`;
+
+    setChildrenMap((prev) => {
+      const c = prev[activeAnakId];
+      const nextWeekly = [...c.weeklySpendingK];
+      nextWeekly[6] = nextWeekly[6] + Math.round(amount / 1000);
+      return {
+        ...prev,
+        [activeAnakId]: {
+          ...c,
+          saldo: newSaldo,
+          spentToday: c.spentToday + amount,
+          spentMonth: c.spentMonth + amount,
+          weeklySpendingK: nextWeekly,
+        },
+      };
+    });
+
+    setTransactions((prev) => [
+      {
+        id: txId,
+        childId: activeAnakId,
+        title: merchant,
+        subtitle: 'Scan Kasir • Baru saja',
+        amount: -amount,
+        category: 'Makan & Minum',
+        timeLabel: 'Hari ini, baru saja',
+        dateIso: TODAY_ISO,
+        dayGroup: 'Hari ini',
+        method: 'QRIS Tampil',
+        hasReceipt: true,
+        receiptNo,
+        merchantAddress: `${merchant} • QRIS Tampil`,
+        receiptItems: [{ name: `Belanja di ${merchant}`, qty: 1, price: amount }],
+      },
+      ...prev,
+    ]);
+
+    setLastAction({
+      title: 'Pembayaran Kasir Berhasil',
+      subtitle: `Kode QRIS Tampil berhasil dipindai kasir ${merchant}. Struk digital tersimpan otomatis.`,
+      rows: [
+        { label: 'Gerai / Merchant', value: merchant },
+        { label: 'Kode QRIS Tampil', value: cpmCode },
+        { label: 'Nominal', value: formatRp(amount) },
+        { label: 'Sisa limit hari ini', value: formatRp(newRemaining) },
+        { label: 'Sisa saldo kamu', value: formatRp(newSaldo) },
+      ],
+      primaryBack: 'A1',
+      primaryLabel: 'Kembali ke Beranda',
+      secondaryGo: { label: 'Lihat Riwayat', screen: 'A2' },
+    });
+    go('A6');
+    return true;
+  };
+
+  const payVirtualAccount = (
+    bankVa: string,
+    serviceName: string,
+    vaNumber: string,
+    amount: number
+  ): boolean => {
+    const cleanVa = vaNumber.replace(/\D/g, '');
+    if (cleanVa.length < 10) {
+      showToast('Nomor Virtual Account minimal 10 digit angka.');
+      return false;
+    }
+    const err = validateOutflow(amount, activeAnakId);
+    if (err) {
+      showToast(err);
+      return false;
+    }
+    const child = childrenMap[activeAnakId];
+    const remainingDaily = Math.max(0, child.limits.daily - child.spentToday);
+    const newRemaining = remainingDaily - amount;
+    const newSaldo = child.saldo - amount;
+    const txId = `tx-va-${Date.now()}`;
+    const receiptNo = `VA-${Math.floor(100000 + Math.random() * 899999)}`;
+    const isEducation = serviceName.includes('Kampus') || serviceName.includes('Buku');
+
+    setChildrenMap((prev) => {
+      const c = prev[activeAnakId];
+      const nextWeekly = [...c.weeklySpendingK];
+      nextWeekly[6] = nextWeekly[6] + Math.round(amount / 1000);
+      return {
+        ...prev,
+        [activeAnakId]: {
+          ...c,
+          saldo: newSaldo,
+          spentToday: c.spentToday + amount,
+          spentMonth: c.spentMonth + amount,
+          weeklySpendingK: nextWeekly,
+        },
+      };
+    });
+
+    setTransactions((prev) => [
+      {
+        id: txId,
+        childId: activeAnakId,
+        title: `${serviceName} (${bankVa})`,
+        subtitle: `VA ${cleanVa}`,
+        amount: -amount,
+        category: isEducation ? 'Pendidikan' : 'Lainnya',
+        timeLabel: 'Hari ini, baru saja',
+        dateIso: TODAY_ISO,
+        dayGroup: 'Hari ini',
+        method: 'Virtual Account',
+        hasReceipt: true,
+        receiptNo,
+        merchantAddress: `${bankVa} • ${serviceName}`,
+        receiptItems: [
+          { name: `Tagihan ${serviceName}`, qty: 1, price: amount },
+          { name: 'Biaya Admin VA', qty: 1, price: 0 },
+        ],
+      },
+      ...prev,
+    ]);
+
+    setLastAction({
+      title: 'Pembayaran VA Berhasil',
+      subtitle: `Tagihan ${serviceName} melalui ${bankVa} telah lunas dan tercatat di Riwayat kamu.`,
+      rows: [
+        { label: 'Layanan', value: serviceName },
+        { label: 'Penyedia VA', value: bankVa },
+        { label: 'Nomor VA', value: cleanVa },
+        { label: 'Nominal', value: formatRp(amount) },
+        { label: 'Biaya Admin', value: 'Gratis' },
+        { label: 'Sisa limit hari ini', value: formatRp(newRemaining) },
+        { label: 'Sisa saldo kamu', value: formatRp(newSaldo) },
       ],
       primaryBack: 'A1',
       primaryLabel: 'Kembali ke Beranda',
@@ -381,10 +537,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   ): boolean => {
     const BI_FAST_FEE = 2500;
     const sender = childrenMap[activeAnakId];
-    if (!sender.limits.allowBankTransfer) {
-      showToast('Transfer ke rekening bank dinonaktifkan oleh orang tua kamu.');
-      return false;
-    }
     const cleanAcc = accountNumber.replace(/\D/g, '');
     if (cleanAcc.length < 8) {
       showToast('Nomor rekening tujuan minimal 8 digit angka.');
@@ -910,9 +1062,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setReceiptModalTxId,
       logoutConfirmOpen,
       setLogoutConfirmOpen,
+      qrisTab,
+      setQrisTab,
       validateOutflow,
       hasLateMissingReceipt,
       payQris,
+      payQrisCpm,
+      payVirtualAccount,
       sendTransfer,
       sendBankTransfer,
       uploadReceipt,
@@ -952,6 +1108,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       pendingPinReqId,
       receiptModalTxId,
       logoutConfirmOpen,
+      qrisTab,
     ]
   );
 

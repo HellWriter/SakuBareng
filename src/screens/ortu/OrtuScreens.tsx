@@ -42,7 +42,7 @@ import {
   summarizeCategories,
 } from '../../components/neo';
 import { useApp } from '../../state/AppContext';
-import { TODAY_ISO, formatRp } from '../../state/mockData';
+import { TODAY_ISO, formatRp, getBalanceFontSize } from '../../state/mockData';
 import { ChildId, ChildLimits, ParentTopUpCategory, PaymentMethodType, TimeRangePreset, TxCategory } from '../../types/sakubareng';
 
 const TOPUP_METHODS: {
@@ -179,8 +179,8 @@ export const OrtuScreens: React.FC = () => {
 
   if (screen === 'B1') {
     const topReq = pendingReqs[0];
-    const saldoFontSize = child.saldo >= 10_000_000 ? '14px' : '16.5px';
-    const spentFontSize = child.spentMonth >= 10_000_000 ? '14px' : '16.5px';
+    const saldoFontSize = getBalanceFontSize(child.saldo, 'stat');
+    const spentFontSize = getBalanceFontSize(child.spentMonth, 'stat');
 
     return (
       <div className="neo-screen">
@@ -236,12 +236,13 @@ export const OrtuScreens: React.FC = () => {
               <NeoBadge color="white">Aktif</NeoBadge>
             </div>
             <div
-              className="tabular-nums truncate"
+              className="tabular-nums"
               style={{
-                fontSize: family.parentBalance >= 100_000_000 ? '22px' : '26px',
+                fontSize: getBalanceFontSize(family.parentBalance, 'hero'),
                 fontWeight: 900,
                 letterSpacing: '-0.03em',
                 lineHeight: 1.15,
+                wordBreak: 'break-word',
               }}
             >
               {formatRp(family.parentBalance)}
@@ -440,18 +441,11 @@ export const OrtuScreens: React.FC = () => {
             </div>
           </NeoCard>
 
-          {/* Multi-Range Spending Chart Card with Link to Dedicated Pie Analytics (B12) */}
+          {/* Compact 7-Day Spending Chart Card with Link to Dedicated Pie Analytics (B12) */}
           <NeoSpendingChartCard
             transactions={transactions}
             childId={selectedChildId}
-            title="Grafik Pengeluaran"
-            badgeText={child.name}
-            preset={chartPreset}
-            onPresetChange={setChartPreset}
-            customStart={customStart}
-            customEnd={customEnd}
-            onCustomStartChange={setCustomStart}
-            onCustomEndChange={setCustomEnd}
+            title={`Pengeluaran 7 Hari • ${child.name}`}
             onOpenAnalytics={() => {
               setPieCatFilter(null);
               go('B12');
@@ -966,51 +960,6 @@ export const OrtuScreens: React.FC = () => {
           subtitle={`Dari ${child.name} • ${pendingReqs.length} menunggu persetujuan Anda`}
         />
         <div className="neo-scroll-body">
-          {/* Saldo Utama Orang Tua Hero Card */}
-          <NeoCard variant="violet" hero padding="16px" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px' }}>
-              <div style={{ minWidth: 0 }}>
-                <div style={{ fontSize: '11.5px', fontWeight: 800, letterSpacing: '0.03em', textTransform: 'uppercase' }}>
-                  Saldo Utama Orang Tua
-                </div>
-                <div className="truncate" style={{ fontSize: '11.5px', fontWeight: 700, marginTop: '2px' }}>
-                  Dompet Wali • {defaultOrtuMethod ? `${defaultOrtuMethod.provider} ${defaultOrtuMethod.accountLabel}` : 'Belum dipilih'}
-                </div>
-              </div>
-              <NeoBadge color="white">Aktif</NeoBadge>
-            </div>
-            <div
-              className="tabular-nums truncate"
-              style={{
-                fontSize: family.parentBalance >= 100_000_000 ? '22px' : '26px',
-                fontWeight: 900,
-                letterSpacing: '-0.03em',
-                lineHeight: 1.15,
-              }}
-            >
-              {formatRp(family.parentBalance)}
-            </div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
-              <NeoButton
-                variant="lime"
-                size="sm"
-                icon={<PlusCircle size={15} strokeWidth={2.75} />}
-                onClick={() => go('B10')}
-              >
-                Top-Up Saldo
-              </NeoButton>
-              <NeoButton
-                variant="secondary"
-                size="sm"
-                icon={<CreditCard size={15} strokeWidth={2.5} />}
-                onClick={() => go('B11')}
-              >
-                Metode Bayar
-              </NeoButton>
-            </div>
-          </NeoCard>
-
-          <ChildSwitcher />
           <NeoQuickChips
             compact
             ariaLabel="Tab status permintaan uang"
@@ -1038,8 +987,11 @@ export const OrtuScreens: React.FC = () => {
                     padding="12px 16px"
                     style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}
                   >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <NeoBadge color="white">{r.category}</NeoBadge>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                        <NeoBadge color="mint">{r.childName}</NeoBadge>
+                        <NeoBadge color="white">{r.category}</NeoBadge>
+                      </div>
                       <span style={{ fontSize: '11.5px', fontWeight: 700 }}>{r.timeLabel}</span>
                     </div>
                     <div className="tabular-nums" style={{ fontSize: '22px', fontWeight: 900 }}>
@@ -1554,15 +1506,13 @@ export const OrtuScreens: React.FC = () => {
       bank: ['Bank BNI', 'Bank BSI', 'Bank CIMB', 'SeaBank'],
       ewallet: ['OVO', 'DANA', 'ShopeePay'],
       card: ['Kartu Debit BCA', 'Kartu Debit Mandiri', 'Kartu Kredit Visa'],
-      qris: ['QRIS'],
-      wallet: ['Saldo Utama'],
     };
 
     return (
       <div className="neo-screen">
         <NeoHeader
           title="Metode Pembayaran"
-          subtitle="Sumber dana Anda & kontrol bayar anak"
+          subtitle="Kelola rekening bank, kartu & e-wallet Anda"
           backTo="B1"
           rightSlot={
             <NeoButton
@@ -1714,49 +1664,6 @@ export const OrtuScreens: React.FC = () => {
               </NeoCard>
             ))}
           </div>
-
-          {/* Kontrol Metode Pembayaran Anak */}
-          <NeoCard variant="surface" padding="16px" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-              <strong style={{ fontSize: '13.5px', fontWeight: 900 }}>Kontrol Metode Bayar Anak</strong>
-              <NeoBadge color="violet">{child.name}</NeoBadge>
-            </div>
-            <ChildSwitcher />
-            <hr className="neo-divider" />
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-              <div style={{ minWidth: 0 }}>
-                <div style={{ fontSize: '12.5px', fontWeight: 800 }}>Pembayaran QRIS Merchant</div>
-                <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--neo-muted)' }}>
-                  Izinkan {child.name} memindai & membayar QRIS
-                </div>
-              </div>
-              <NeoToggle
-                checked={child.limits.allowQris}
-                onChange={() => {
-                  updateLimits(selectedChildId, { allowQris: !child.limits.allowQris });
-                  showToast(`QRIS untuk ${child.name} ${!child.limits.allowQris ? 'diaktifkan' : 'dinonaktifkan'}`);
-                }}
-                ariaLabel={`Izinkan QRIS untuk ${child.name}`}
-              />
-            </div>
-            <hr className="neo-divider" />
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-              <div style={{ minWidth: 0 }}>
-                <div style={{ fontSize: '12.5px', fontWeight: 800 }}>Transfer ke Rekening Bank</div>
-                <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--neo-muted)' }}>
-                  Izinkan {child.name} mengirim dana ke bank eksternal
-                </div>
-              </div>
-              <NeoToggle
-                checked={child.limits.allowBankTransfer}
-                onChange={() => {
-                  updateLimits(selectedChildId, { allowBankTransfer: !child.limits.allowBankTransfer });
-                  showToast(`Transfer Bank untuk ${child.name} ${!child.limits.allowBankTransfer ? 'diaktifkan' : 'dinonaktifkan'}`);
-                }}
-                ariaLabel={`Izinkan Transfer Bank untuk ${child.name}`}
-              />
-            </div>
-          </NeoCard>
         </div>
       </div>
     );
@@ -1844,14 +1751,14 @@ export const OrtuScreens: React.FC = () => {
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
             <NeoCard variant="violet" padding="12px" style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
               <span style={{ fontSize: '11.5px', fontWeight: 800 }}>Total Pengeluaran</span>
-              <strong className="tabular-nums truncate" style={{ fontSize: totalOut >= 10_000_000 ? '14px' : '16.5px', fontWeight: 900 }}>
+              <strong className="tabular-nums" style={{ fontSize: getBalanceFontSize(totalOut, 'stat'), fontWeight: 900, wordBreak: 'break-word' }}>
                 {formatRp(totalOut)}
               </strong>
               <span style={{ fontSize: '11px', fontWeight: 700 }}>{rangedOutflows.length} transaksi</span>
             </NeoCard>
             <NeoCard variant="surface" padding="12px" style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
               <span style={{ fontSize: '11.5px', fontWeight: 700, color: 'var(--neo-muted)' }}>Rata-rata / Transaksi</span>
-              <strong className="tabular-nums truncate" style={{ fontSize: avgOut >= 10_000_000 ? '14px' : '16.5px', fontWeight: 900 }}>
+              <strong className="tabular-nums" style={{ fontSize: getBalanceFontSize(avgOut, 'stat'), fontWeight: 900, wordBreak: 'break-word' }}>
                 {formatRp(avgOut)}
               </strong>
               <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--neo-muted)' }}>Periode terpilih</span>
