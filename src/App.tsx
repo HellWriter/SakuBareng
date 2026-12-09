@@ -59,6 +59,7 @@ const SCREEN_GROUPS: {
       { id: 'B7', name: 'Disetujui' },
       { id: 'B8', name: 'Tolak' },
       { id: 'B9', name: 'Atur Limit' },
+      { id: 'B10', name: 'Top-Up Saldo' },
     ],
   },
 ];

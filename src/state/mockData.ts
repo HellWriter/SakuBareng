@@ -3,6 +3,7 @@ import {
   ChildProfile,
   FamilySettings,
   MoneyRequest,
+  ParentTopUpRecord,
   SavingsGoal,
   Transaction,
 } from '../types/sakubareng';
@@ -11,10 +12,34 @@ export const INITIAL_FAMILY: FamilySettings = {
   parentName: 'Ibu Sari',
   familyName: 'Keluarga Sari',
   familyCode: 'SARI-2026',
+  parentBalance: 5_500_000,
   weeklyDigest: true,
   pinForApproval: true,
   approvalPin: '123456',
 };
+
+export const INITIAL_PARENT_TOPUPS: ParentTopUpRecord[] = [
+  {
+    id: 'tu1',
+    methodLabel: 'BCA Virtual Account',
+    category: 'Transfer Bank / VA',
+    amount: 2_000_000,
+    fee: 0,
+    paymentCode: '8801081234567890',
+    status: 'Berhasil',
+    timeLabel: 'Kemarin, 14.20',
+  },
+  {
+    id: 'tu2',
+    methodLabel: 'GoPay',
+    category: 'E-Wallet',
+    amount: 500_000,
+    fee: 1500,
+    paymentCode: 'GP-SB-904122',
+    status: 'Berhasil',
+    timeLabel: '3 hari lalu',
+  },
+];
 
 export const INITIAL_CHILDREN: Record<ChildId, ChildProfile> = {
   raka: {

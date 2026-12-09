@@ -6,6 +6,8 @@ import {
   FamilySettings,
   LastActionSummary,
   MoneyRequest,
+  ParentTopUpCategory,
+  ParentTopUpRecord,
   RequestCategory,
   SavingsGoal,
   ScreenId,
@@ -15,6 +17,7 @@ import {
   INITIAL_CHILDREN,
   INITIAL_FAMILY,
   INITIAL_GOALS,
+  INITIAL_PARENT_TOPUPS,
   INITIAL_REQUESTS,
   INITIAL_TRANSACTIONS,
   formatRp,
@@ -42,6 +45,7 @@ interface AppContextValue {
   transactions: Transaction[];
   goals: SavingsGoal[];
   requests: MoneyRequest[];
+  parentTopUps: ParentTopUpRecord[];
   lastAction: LastActionSummary | null;
   // Modal states
   pendingPinReqId: string | null;
@@ -83,6 +87,13 @@ interface AppContextValue {
     note: string,
     makeRoutine: boolean
   ) => boolean;
+  topUpParentBalance: (
+    amount: number,
+    methodLabel: string,
+    category: ParentTopUpCategory,
+    fee: number,
+    paymentCode: string
+  ) => boolean;
   updateLimits: (childId: ChildId, patch: Partial<ChildLimits>) => void;
   toggleAnakSetting: (childId: ChildId, key: 'remindReceipt' | 'remindLimitLow') => void;
   markTxNormal: (txId: string) => void;
@@ -108,6 +119,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   );
   const [goals, setGoals] = useState<SavingsGoal[]>(() => structuredClone(INITIAL_GOALS));
   const [requests, setRequests] = useState<MoneyRequest[]>(() => structuredClone(INITIAL_REQUESTS));
+  const [parentTopUps, setParentTopUps] = useState<ParentTopUpRecord[]>(() =>
+    structuredClone(INITIAL_PARENT_TOPUPS)
+  );
 
   const [activeTxId, setActiveTxId] = useState<string>('tx2');
   const [activeGoalId, setActiveGoalId] = useState<string>('g1');
@@ -461,9 +475,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const executeApprove = (reqId: string) => {
     const req = requests.find((r) => r.id === reqId);
     if (!req || req.status !== 'Menunggu') return;
+    if (req.amount > family.parentBalance) {
+      showToast('Saldo Utama Anda tidak mencukupi. Silakan Top-Up terlebih dahulu.');
+      setPendingPinReqId(null);
+      return;
+    }
     const child = childrenMap[req.childId];
     const newSaldo = child.saldo + req.amount;
+    const newParentBalance = family.parentBalance - req.amount;
 
+    setFamily((prev) => ({ ...prev, parentBalance: Math.max(0, prev.parentBalance - req.amount) }));
     setRequests((prev) =>
       prev.map((r) => (r.id === reqId ? { ...r, status: 'Disetujui' } : r))
     );
@@ -489,11 +510,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     ]);
     setLastAction({
       title: 'Permintaan Disetujui',
-      subtitle: `${formatRp(req.amount)} telah dicairkan ke saldo ${req.childName} dan tercatat di riwayat.`,
+      subtitle: `${formatRp(req.amount)} telah dicairkan dari Saldo Utama ke saldo ${req.childName}.`,
       rows: [
         { label: 'Penerima', value: req.childName },
         { label: 'Nominal', value: formatRp(req.amount) },
         { label: 'Alasan', value: req.reason },
+        { label: 'Sisa Saldo Utama', value: formatRp(newParentBalance) },
         { label: `Saldo ${req.childName} sekarang`, value: formatRp(newSaldo) },
       ],
       primaryBack: 'B1',
@@ -540,7 +562,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       showToast('Minimal pengiriman uang saku Rp 1.000');
       return false;
     }
+    if (amount > family.parentBalance) {
+      showToast('Saldo Utama Anda tidak mencukupi. Silakan Top-Up terlebih dahulu.');
+      return false;
+    }
     const child = childrenMap[childId];
+    setFamily((prev) => ({ ...prev, parentBalance: Math.max(0, prev.parentBalance - amount) }));
     setChildrenMap((prev) => ({
       ...prev,
       [childId]: {
@@ -567,6 +594,35 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     ]);
     showToast(`Uang saku ${formatRp(amount)} terkirim ke ${child.name}!`);
     go('B1');
+    return true;
+  };
+
+  const topUpParentBalance = (
+    amount: number,
+    methodLabel: string,
+    category: ParentTopUpCategory,
+    fee: number,
+    paymentCode: string
+  ): boolean => {
+    if (!Number.isFinite(amount) || amount < 10_000 || amount > 50_000_000) {
+      showToast('Nominal Top-Up minimal Rp 10.000 dan maksimal Rp 50.000.000');
+      return false;
+    }
+    setFamily((prev) => ({ ...prev, parentBalance: prev.parentBalance + amount }));
+    setParentTopUps((prev) => [
+      {
+        id: `tu-${Date.now()}`,
+        methodLabel,
+        category,
+        amount,
+        fee,
+        paymentCode,
+        status: 'Berhasil',
+        timeLabel: 'Hari ini, baru saja',
+      },
+      ...prev,
+    ]);
+    showToast(`Top-Up ${formatRp(amount)} masuk ke Saldo Utama Anda!`);
     return true;
   };
 
@@ -604,6 +660,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setTransactions(structuredClone(INITIAL_TRANSACTIONS));
     setGoals(structuredClone(INITIAL_GOALS));
     setRequests(structuredClone(INITIAL_REQUESTS));
+    setParentTopUps(structuredClone(INITIAL_PARENT_TOPUPS));
     setActiveAnakId('raka');
     setSelectedChildId('raka');
     setActiveTxId('tx2');
@@ -639,6 +696,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       transactions,
       goals,
       requests,
+      parentTopUps,
       lastAction,
       pendingPinReqId,
       setPendingPinReqId,
@@ -658,6 +716,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       confirmApproveWithPin,
       rejectRequest,
       sendAllowance,
+      topUpParentBalance,
       updateLimits,
       toggleAnakSetting,
       markTxNormal,
@@ -676,6 +735,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       transactions,
       goals,
       requests,
+      parentTopUps,
       lastAction,
       pendingPinReqId,
       receiptModalTxId,

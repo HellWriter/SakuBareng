@@ -1,13 +1,20 @@
 import React, { useEffect, useState } from 'react';
 import {
+  ArrowDownLeft,
   Check,
   ChevronRight,
+  Clock,
+  Copy,
+  CreditCard,
   Info,
   LogOut,
   Plus,
+  PlusCircle,
   Receipt,
   Send,
   ShieldAlert,
+  Store,
+  Wallet,
   X,
 } from 'lucide-react';
 import {
@@ -28,9 +35,28 @@ import {
 } from '../../components/neo';
 import { useApp } from '../../state/AppContext';
 import { formatChartK, formatRp } from '../../state/mockData';
-import { ChildId, ChildLimits } from '../../types/sakubareng';
+import { ChildId, ChildLimits, ParentTopUpCategory } from '../../types/sakubareng';
 
 const DAYS = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+
+const TOPUP_METHODS: {
+  id: string;
+  category: ParentTopUpCategory;
+  label: string;
+  sub: string;
+  fee: number;
+  codePrefix: string;
+  accent: string;
+}[] = [
+  { id: 'bca-va', category: 'Transfer Bank / VA', label: 'BCA Virtual Account', sub: 'Otomatis • Gratis admin', fee: 0, codePrefix: '88010812', accent: 'var(--neo-lime)' },
+  { id: 'mandiri-va', category: 'Transfer Bank / VA', label: 'Mandiri Virtual Account', sub: 'Otomatis • Gratis admin', fee: 0, codePrefix: '89020812', accent: 'var(--neo-mint)' },
+  { id: 'bri-va', category: 'Transfer Bank / VA', label: 'BRI Virtual Account', sub: 'Otomatis • Gratis admin', fee: 0, codePrefix: '77080812', accent: 'var(--neo-yellow)' },
+  { id: 'alfamart', category: 'Agen / Minimarket', label: 'Alfamart / Alfamidi', sub: 'Bayar di kasir • Biaya Rp 2.500', fee: 2500, codePrefix: 'SB-ALFA-', accent: 'var(--neo-magenta)' },
+  { id: 'indomaret', category: 'Agen / Minimarket', label: 'Indomaret', sub: 'Bayar di kasir • Biaya Rp 2.500', fee: 2500, codePrefix: 'SB-IDM-', accent: 'var(--neo-mint)' },
+  { id: 'gopay', category: 'E-Wallet', label: 'GoPay', sub: 'Verifikasi instan • Biaya Rp 1.500', fee: 1500, codePrefix: 'GP-SB-', accent: 'var(--neo-lime)' },
+  { id: 'ovo', category: 'E-Wallet', label: 'OVO', sub: 'Verifikasi instan • Biaya Rp 1.500', fee: 1500, codePrefix: 'OVO-SB-', accent: 'var(--neo-violet)' },
+  { id: 'dana', category: 'E-Wallet', label: 'DANA', sub: 'Verifikasi instan • Biaya Rp 1.500', fee: 1500, codePrefix: 'DN-SB-', accent: 'var(--neo-yellow)' },
+];
 
 export const OrtuScreens: React.FC = () => {
   const {
@@ -44,6 +70,7 @@ export const OrtuScreens: React.FC = () => {
     setSelectedChildId,
     transactions,
     requests,
+    parentTopUps,
     activeTxId,
     setActiveTxId,
     activeRequestId,
@@ -52,6 +79,7 @@ export const OrtuScreens: React.FC = () => {
     requestApprove,
     rejectRequest,
     sendAllowance,
+    topUpParentBalance,
     updateLimits,
     markTxNormal,
     setLogoutConfirmOpen,
@@ -72,6 +100,14 @@ export const OrtuScreens: React.FC = () => {
   const [rejectQuick, setRejectQuick] = useState('Belum perlu');
   const [rejectNote, setRejectNote] = useState('Belum perlu, bisa didiskusikan lagi minggu depan');
 
+  // Top-Up Saldo (B10) state
+  const [topUpAmount, setTopUpAmount] = useState(500_000);
+  const [topUpCategory, setTopUpCategory] = useState<ParentTopUpCategory>('Transfer Bank / VA');
+  const [topUpMethodId, setTopUpMethodId] = useState('bca-va');
+  const [topUpStage, setTopUpStage] = useState<'form' | 'verify' | 'success'>('form');
+  const [topUpCode, setTopUpCode] = useState('8801081234567890');
+  const [isVerifyingTopUp, setIsVerifyingTopUp] = useState(false);
+
   // Local draft state for B9 Pengaturan Limit so changes only commit on "Simpan Perubahan"
   const [draftLimits, setDraftLimits] = useState<ChildLimits>(() => ({ ...child.limits }));
 
@@ -83,6 +119,13 @@ export const OrtuScreens: React.FC = () => {
   useEffect(() => {
     setDraftLimits({ ...child.limits });
   }, [selectedChildId, child.limits]);
+
+  useEffect(() => {
+    if (screen !== 'B10') {
+      setTopUpStage('form');
+      setIsVerifyingTopUp(false);
+    }
+  }, [screen]);
 
   const isLimitsDirty =
     draftLimits.daily !== child.limits.daily ||
@@ -180,6 +223,50 @@ export const OrtuScreens: React.FC = () => {
         </div>
 
         <div className="neo-scroll-body">
+          {/* Saldo Utama Orang Tua Hero Card */}
+          <NeoCard variant="violet" hero padding="16px" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px' }}>
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontSize: '11.5px', fontWeight: 800, letterSpacing: '0.03em', textTransform: 'uppercase' }}>
+                  Saldo Utama Orang Tua
+                </div>
+                <div className="truncate" style={{ fontSize: '11.5px', fontWeight: 700, marginTop: '2px' }}>
+                  Dompet Wali • BCA •••• 4821
+                </div>
+              </div>
+              <NeoBadge color="white">Aktif</NeoBadge>
+            </div>
+            <div
+              className="tabular-nums truncate"
+              style={{
+                fontSize: family.parentBalance >= 100_000_000 ? '22px' : '26px',
+                fontWeight: 900,
+                letterSpacing: '-0.03em',
+                lineHeight: 1.15,
+              }}
+            >
+              {formatRp(family.parentBalance)}
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+              <NeoButton
+                variant="lime"
+                size="sm"
+                icon={<PlusCircle size={15} strokeWidth={2.75} />}
+                onClick={() => go('B10')}
+              >
+                Top-Up Saldo
+              </NeoButton>
+              <NeoButton
+                variant="secondary"
+                size="sm"
+                icon={<CreditCard size={15} strokeWidth={2.5} />}
+                onClick={() => go('B11')}
+              >
+                Metode Bayar
+              </NeoButton>
+            </div>
+          </NeoCard>
+
           <ChildSwitcher />
 
           {/* Equal-height 2-Column Summary Cards (Overflow-Safe up to Tens of Millions) */}
@@ -400,7 +487,8 @@ export const OrtuScreens: React.FC = () => {
   }
 
   if (screen === 'B2') {
-    const invalidSaku = sakuAmount < 1000;
+    const insufficientParent = sakuAmount > family.parentBalance;
+    const invalidSaku = sakuAmount < 1000 || insufficientParent;
     return (
       <div className="neo-screen">
         <NeoHeader title="Kirim Uang Saku" subtitle={`Untuk ${child.name} (${child.level})`} backTo="B1" />
@@ -465,6 +553,24 @@ export const OrtuScreens: React.FC = () => {
                 ariaLabel="Jadikan uang saku rutin"
               />
             </div>
+          </NeoCard>
+
+          <NeoCard
+            variant={insufficientParent ? 'yellow' : 'grey'}
+            padding="12px 16px"
+            style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}
+          >
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontSize: '11.5px', fontWeight: 700, color: 'var(--neo-muted)' }}>
+                Sumber: Saldo Utama Anda
+              </div>
+              <strong className="tabular-nums" style={{ fontSize: '14px', fontWeight: 900 }}>
+                {formatRp(family.parentBalance)}
+              </strong>
+            </div>
+            <NeoButton variant="secondary" size="sm" fullWidth={false} onClick={() => go('B10')}>
+              Top-Up
+            </NeoButton>
           </NeoCard>
         </div>
         <div className="neo-foot-dock">
@@ -846,6 +952,50 @@ export const OrtuScreens: React.FC = () => {
           subtitle={`Dari ${child.name} • ${pendingReqs.length} menunggu persetujuan Anda`}
         />
         <div className="neo-scroll-body">
+          {/* Saldo Utama Orang Tua Hero Card */}
+          <NeoCard variant="violet" hero padding="16px" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px' }}>
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontSize: '11.5px', fontWeight: 800, letterSpacing: '0.03em', textTransform: 'uppercase' }}>
+                  Saldo Utama Orang Tua
+                </div>
+                <div className="truncate" style={{ fontSize: '11.5px', fontWeight: 700, marginTop: '2px' }}>
+                  Dompet Wali • BCA •••• 4821
+                </div>
+              </div>
+              <NeoBadge color="white">Aktif</NeoBadge>
+            </div>
+            <div
+              className="tabular-nums truncate"
+              style={{
+                fontSize: family.parentBalance >= 100_000_000 ? '22px' : '26px',
+                fontWeight: 900,
+                letterSpacing: '-0.03em',
+                lineHeight: 1.15,
+              }}
+            >
+              {formatRp(family.parentBalance)}
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+              <NeoButton
+                variant="lime"
+                size="sm"
+                icon={<PlusCircle size={15} strokeWidth={2.75} />}
+                onClick={() => go('B10')}
+              >
+                Top-Up Saldo
+              </NeoButton>
+              <NeoButton
+                variant="secondary"
+                size="sm"
+                icon={<CreditCard size={15} strokeWidth={2.5} />}
+                onClick={() => go('B11')}
+              >
+                Metode Bayar
+              </NeoButton>
+            </div>
+          </NeoCard>
+
           <ChildSwitcher />
           <NeoQuickChips
             compact
@@ -1066,6 +1216,319 @@ export const OrtuScreens: React.FC = () => {
           </NeoButton>
           <NeoButton variant="secondary" size="sm" onClick={() => go('B6')}>
             Batal
+          </NeoButton>
+        </div>
+      </div>
+    );
+  }
+
+  if (screen === 'B10') {
+    const selectedMethod = TOPUP_METHODS.find((m) => m.id === topUpMethodId) || TOPUP_METHODS[0];
+    const filteredMethods = TOPUP_METHODS.filter((m) => m.category === topUpCategory);
+    const totalPay = topUpAmount + selectedMethod.fee;
+    const invalidTopUp = topUpAmount < 10_000 || topUpAmount > 50_000_000;
+
+    const handleStartVerify = () => {
+      if (invalidTopUp) {
+        showToast('Nominal Top-Up minimal Rp 10.000 dan maksimal Rp 50.000.000');
+        return;
+      }
+      const suffix = Math.floor(100000 + Math.random() * 899999);
+      setTopUpCode(`${selectedMethod.codePrefix}${suffix}`);
+      setTopUpStage('verify');
+    };
+
+    const handleConfirmVerification = () => {
+      if (isVerifyingTopUp) return;
+      setIsVerifyingTopUp(true);
+      window.setTimeout(() => {
+        const ok = topUpParentBalance(
+          topUpAmount,
+          selectedMethod.label,
+          selectedMethod.category,
+          selectedMethod.fee,
+          topUpCode
+        );
+        setIsVerifyingTopUp(false);
+        if (ok) setTopUpStage('success');
+      }, 950);
+    };
+
+    if (topUpStage === 'success') {
+      return (
+        <div className="neo-screen">
+          <div className="neo-scroll-body" style={{ justifyContent: 'center', paddingTop: '20px' }}>
+            <div style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              <NeoStarburst size={96} />
+              <h1 style={{ margin: 0, fontSize: '24px', fontWeight: 900, letterSpacing: '-0.03em' }}>
+                Top-Up Berhasil!
+              </h1>
+              <p style={{ margin: 0, fontSize: '13px', fontWeight: 600, color: 'var(--neo-muted)' }}>
+                Pembayaran melalui {selectedMethod.label} telah terverifikasi dan Saldo Utama Anda langsung bertambah.
+              </p>
+            </div>
+            <NeoCard variant="surface" padding="16px" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12.5px' }}>
+                <span style={{ color: 'var(--neo-muted)', fontWeight: 600 }}>Metode</span>
+                <strong>{selectedMethod.label}</strong>
+              </div>
+              <hr className="neo-divider" />
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12.5px' }}>
+                <span style={{ color: 'var(--neo-muted)', fontWeight: 600 }}>Nominal Masuk</span>
+                <strong className="tabular-nums">{formatRp(topUpAmount)}</strong>
+              </div>
+              <hr className="neo-divider" />
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12.5px' }}>
+                <span style={{ color: 'var(--neo-muted)', fontWeight: 600 }}>Biaya Admin</span>
+                <strong className="tabular-nums">
+                  {selectedMethod.fee === 0 ? 'Gratis' : formatRp(selectedMethod.fee)}
+                </strong>
+              </div>
+              <hr className="neo-divider" />
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px' }}>
+                <span style={{ color: 'var(--neo-muted)', fontWeight: 700 }}>Saldo Utama Sekarang</span>
+                <strong className="tabular-nums">{formatRp(family.parentBalance)}</strong>
+              </div>
+            </NeoCard>
+          </div>
+          <div className="neo-foot-dock">
+            <NeoButton variant="primary" onClick={() => go('B1')}>
+              Kembali ke Ringkasan
+            </NeoButton>
+            <NeoButton variant="secondary" size="sm" onClick={() => go('B2')}>
+              Kirim Uang Saku ke Anak
+            </NeoButton>
+          </div>
+        </div>
+      );
+    }
+
+    if (topUpStage === 'verify') {
+      return (
+        <div className="neo-screen">
+          <NeoHeader
+            title="Verifikasi Pembayaran"
+            subtitle={selectedMethod.label}
+            rightSlot={<NeoBadge color="yellow">Menunggu</NeoBadge>}
+          />
+          <div className="neo-scroll-body">
+            <NeoCard variant="yellow" padding="16px" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                <span style={{ fontSize: '12px', fontWeight: 800 }}>Kode Bayar / Virtual Account</span>
+                <NeoBadge color="white">{selectedMethod.category}</NeoBadge>
+              </div>
+              <div
+                className="tabular-nums"
+                style={{
+                  padding: '12px',
+                  borderRadius: '12px',
+                  border: '2px solid #000',
+                  background: '#FFFFFF',
+                  fontSize: '20px',
+                  fontWeight: 900,
+                  letterSpacing: '0.04em',
+                  textAlign: 'center',
+                }}
+              >
+                {topUpCode}
+              </div>
+              <NeoButton
+                variant="secondary"
+                size="sm"
+                icon={<Copy size={15} strokeWidth={2.5} />}
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard?.writeText(topUpCode);
+                  } catch {
+                    // Clipboard optional
+                  }
+                  showToast('Kode pembayaran berhasil disalin!');
+                }}
+              >
+                Salin Kode Pembayaran
+              </NeoButton>
+            </NeoCard>
+
+            <NeoCard variant="surface" padding="16px" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              <strong style={{ fontSize: '13.5px', fontWeight: 900 }}>Rincian Tagihan Top-Up</strong>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12.5px' }}>
+                <span style={{ color: 'var(--neo-muted)', fontWeight: 600 }}>Nominal Isi Saldo</span>
+                <strong className="tabular-nums">{formatRp(topUpAmount)}</strong>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12.5px' }}>
+                <span style={{ color: 'var(--neo-muted)', fontWeight: 600 }}>Biaya Admin</span>
+                <strong className="tabular-nums">
+                  {selectedMethod.fee === 0 ? 'Gratis' : formatRp(selectedMethod.fee)}
+                </strong>
+              </div>
+              <hr className="neo-divider" />
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '14px' }}>
+                <strong>Total Pembayaran</strong>
+                <strong className="tabular-nums">{formatRp(totalPay)}</strong>
+              </div>
+            </NeoCard>
+
+            <NeoCard variant="mint" padding="12px 16px" style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <Clock size={18} strokeWidth={2.75} style={{ flexShrink: 0 }} />
+              <span style={{ fontSize: '12px', fontWeight: 700, lineHeight: 1.4 }}>
+                Selesaikan pembayaran melalui {selectedMethod.label}, lalu tekan tombol verifikasi di bawah untuk mengecek status secara instan.
+              </span>
+            </NeoCard>
+          </div>
+          <div className="neo-foot-dock">
+            <NeoButton
+              variant="primary"
+              disabled={isVerifyingTopUp}
+              icon={<Check size={16} strokeWidth={3} />}
+              onClick={handleConfirmVerification}
+            >
+              {isVerifyingTopUp ? 'Memverifikasi Pembayaran...' : 'Saya Sudah Bayar — Verifikasi'}
+            </NeoButton>
+            <NeoButton
+              variant="secondary"
+              size="sm"
+              disabled={isVerifyingTopUp}
+              onClick={() => setTopUpStage('form')}
+            >
+              Ubah Metode / Nominal
+            </NeoButton>
+          </div>
+        </div>
+      );
+    }
+
+    return (
+      <div className="neo-screen">
+        <NeoHeader title="Top-Up Saldo Utama" subtitle="Tambah dana untuk uang saku anak" backTo="B1" />
+        <div className="neo-scroll-body">
+          <NeoCard variant="violet" padding="12px 16px" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+            <div>
+              <div style={{ fontSize: '11.5px', fontWeight: 800 }}>Saldo Utama Saat Ini</div>
+              <div className="tabular-nums" style={{ fontSize: '20px', fontWeight: 900 }}>
+                {formatRp(family.parentBalance)}
+              </div>
+            </div>
+            <Wallet size={24} strokeWidth={2.5} />
+          </NeoCard>
+
+          <NeoCurrencyInput
+            label="Nominal Top-Up"
+            rightTag="Min. Rp 10.000"
+            value={topUpAmount}
+            onChange={setTopUpAmount}
+            accentBg={invalidTopUp ? '#FFE4D9' : 'var(--neo-lime)'}
+          />
+          <NeoQuickChips
+            compact
+            ariaLabel="Pilihan cepat nominal top-up"
+            options={[
+              { label: 'Rp 250rb', value: 250_000 },
+              { label: 'Rp 500rb', value: 500_000 },
+              { label: 'Rp 1jt', value: 1_000_000 },
+              { label: 'Rp 2jt', value: 2_000_000 },
+            ]}
+            selected={topUpAmount}
+            onSelect={setTopUpAmount}
+          />
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            <span style={{ fontSize: '12px', fontWeight: 700 }}>Kategori Metode Top-Up</span>
+            <NeoQuickChips<ParentTopUpCategory>
+              compact
+              ariaLabel="Kategori metode top-up"
+              options={[
+                { label: 'Transfer Bank / VA', value: 'Transfer Bank / VA' },
+                { label: 'Agen / Minimarket', value: 'Agen / Minimarket' },
+                { label: 'E-Wallet', value: 'E-Wallet' },
+              ]}
+              selected={topUpCategory}
+              onSelect={(cat) => {
+                setTopUpCategory(cat);
+                const firstInCat = TOPUP_METHODS.find((m) => m.category === cat);
+                if (firstInCat) setTopUpMethodId(firstInCat.id);
+              }}
+            />
+          </div>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            {filteredMethods.map((m) => {
+              const active = m.id === selectedMethod.id;
+              return (
+                <NeoCard
+                  key={m.id}
+                  variant={active ? 'lime' : 'surface'}
+                  padding="12px"
+                  onClick={() => setTopUpMethodId(m.id)}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                    <span
+                      style={{
+                        width: '40px',
+                        height: '40px',
+                        borderRadius: '12px',
+                        border: '2px solid #000',
+                        background: active ? '#FFFFFF' : m.accent,
+                        display: 'grid',
+                        placeItems: 'center',
+                        flexShrink: 0,
+                      }}
+                    >
+                      {m.category === 'Agen / Minimarket' ? (
+                        <Store size={18} strokeWidth={2.5} />
+                      ) : (
+                        <CreditCard size={18} strokeWidth={2.5} />
+                      )}
+                    </span>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <strong className="truncate" style={{ display: 'block', fontSize: '13.5px' }}>
+                        {m.label}
+                      </strong>
+                      <div style={{ fontSize: '11.5px', fontWeight: 600, color: 'var(--neo-muted)' }}>
+                        {m.sub}
+                      </div>
+                    </div>
+                    <NeoBadge color={active ? 'black' : 'white'}>
+                      {active ? 'Dipilih' : m.fee === 0 ? 'Gratis' : formatRp(m.fee)}
+                    </NeoBadge>
+                  </div>
+                </NeoCard>
+              );
+            })}
+          </div>
+
+          <NeoCard variant="surface" padding="16px" style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            <strong style={{ fontSize: '13.5px', fontWeight: 900 }}>Riwayat Top-Up Terakhir</strong>
+            {parentTopUps.slice(0, 3).map((tu, idx) => (
+              <React.Fragment key={tu.id}>
+                {idx > 0 && <hr className="neo-divider" />}
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+                    <ArrowDownLeft size={16} strokeWidth={2.75} style={{ flexShrink: 0 }} />
+                    <div style={{ minWidth: 0 }}>
+                      <div className="truncate" style={{ fontSize: '12.5px', fontWeight: 800 }}>
+                        {tu.methodLabel}
+                      </div>
+                      <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--neo-muted)' }}>
+                        {tu.timeLabel}
+                      </div>
+                    </div>
+                  </div>
+                  <strong className="tabular-nums" style={{ fontSize: '12.5px', fontWeight: 900 }}>
+                    +{formatRp(tu.amount)}
+                  </strong>
+                </div>
+              </React.Fragment>
+            ))}
+          </NeoCard>
+        </div>
+
+        <div className="neo-foot-dock">
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', fontWeight: 700 }}>
+            <span>Total Bayar ({selectedMethod.fee === 0 ? 'Gratis admin' : `+${formatRp(selectedMethod.fee)}`})</span>
+            <strong className="tabular-nums">{formatRp(totalPay)}</strong>
+          </div>
+          <NeoButton variant="primary" disabled={invalidTopUp} onClick={handleStartVerify}>
+            Lanjut ke Pembayaran • {formatRp(totalPay)}
           </NeoButton>
         </div>
       </div>
