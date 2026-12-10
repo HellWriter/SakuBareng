@@ -7,7 +7,9 @@ import {
   CreditCard,
   Gift,
   Info,
+  KeyRound,
   LogOut,
+  Pencil,
   Plus,
   PlusCircle,
   Receipt,
@@ -25,8 +27,10 @@ import {
   NeoBottomNav,
   NeoButton,
   NeoCard,
+  NeoChangePinView,
   NeoChildSwitcher,
   NeoCurrencyInput,
+  NeoEditProfileView,
   NeoHeader,
   NeoInput,
   NeoPieChart,
@@ -97,10 +101,13 @@ export const OrtuScreens: React.FC = () => {
     addParentPaymentMethod,
     removeParentPaymentMethod,
     updateLimits,
+    changePin,
     markTxNormal,
     setLogoutConfirmOpen,
     openService,
   } = useApp();
+
+  const [profileView, setProfileView] = useState<'main' | 'edit' | 'pin'>('main');
 
   const child = childrenMap[selectedChildId];
   const childTxs = transactions.filter(
@@ -161,6 +168,9 @@ export const OrtuScreens: React.FC = () => {
       setTopUpStage('form');
       setIsVerifyingTopUp(false);
     }
+    if (screen !== 'B5') {
+      setProfileView('main');
+    }
   }, [screen]);
 
   const isLimitsDirty =
@@ -218,15 +228,16 @@ export const OrtuScreens: React.FC = () => {
               height: '44px',
               borderRadius: '12px',
               border: 'var(--border-ctl)',
-              background: 'var(--neo-violet)',
+              background: `var(--neo-${family.parentAvatarColor})`,
               display: 'grid',
               placeItems: 'center',
-              fontSize: '16px',
+              fontSize: family.parentAvatarEmoji ? '20px' : '16px',
               fontWeight: 900,
               flexShrink: 0,
             }}
           >
-            {(family.parentName.replace(/^Ibu\s+|^Bapak\s+/i, '')[0] || 'S').toUpperCase()}
+            {family.parentAvatarEmoji ||
+              (family.parentName.replace(/^Ibu\s+|^Bapak\s+/i, '')[0] || 'S').toUpperCase()}
           </button>
         </div>
 
@@ -846,18 +857,54 @@ export const OrtuScreens: React.FC = () => {
   }
 
   if (screen === 'B5') {
+    if (profileView === 'edit') {
+      return (
+        <NeoEditProfileView
+          role="ortu"
+          initialName={family.parentName}
+          initialEmail={family.parentEmail}
+          initialPhone={family.parentPhone}
+          initialColor={family.parentAvatarColor}
+          initialEmoji={family.parentAvatarEmoji}
+          onBack={() => setProfileView('main')}
+          onSave={(data) => {
+            updateFamily({
+              parentName: data.name,
+              parentEmail: data.email,
+              parentPhone: data.phone,
+              parentAvatarColor: data.avatarColor,
+              parentAvatarEmoji: data.avatarEmoji,
+            });
+            showToast('Profil Anda berhasil diperbarui!');
+            setProfileView('main');
+          }}
+        />
+      );
+    }
+    if (profileView === 'pin') {
+      return (
+        <NeoChangePinView
+          role="ortu"
+          onBack={() => setProfileView('main')}
+          onSubmitPin={(oldP, newP, confP) => changePin('ortu', oldP, newP, confP)}
+        />
+      );
+    }
+
+    const parentInitial = (family.parentName.replace(/^Ibu\s+|^Bapak\s+/i, '')[0] || 'S').toUpperCase();
     return (
       <div className="neo-screen">
         <NeoHeader title="Profil Orang Tua" subtitle={family.familyName} />
         <div className="neo-scroll-body">
-          <div
+          <NeoCard
+            variant="surface"
+            padding="16px"
             style={{
               display: 'flex',
               flexDirection: 'column',
               alignItems: 'center',
-              gap: '8px',
+              gap: '10px',
               textAlign: 'center',
-              padding: '4px 0',
             }}
           >
             <div
@@ -866,22 +913,36 @@ export const OrtuScreens: React.FC = () => {
                 height: '64px',
                 borderRadius: '16px',
                 border: 'var(--border-hero)',
-                background: 'var(--neo-violet)',
+                background: `var(--neo-${family.parentAvatarColor})`,
                 display: 'grid',
                 placeItems: 'center',
-                fontSize: '24px',
+                fontSize: family.parentAvatarEmoji ? '28px' : '24px',
                 fontWeight: 900,
               }}
             >
-              {(family.parentName.replace(/^Ibu\s+|^Bapak\s+/i, '')[0] || 'S').toUpperCase()}
+              {family.parentAvatarEmoji || parentInitial}
             </div>
-            <div>
-              <h2 style={{ margin: 0, fontSize: '20px', fontWeight: 900 }}>{family.parentName}</h2>
+            <div style={{ width: '100%' }}>
+              <h2 className="truncate" style={{ margin: 0, fontSize: '20px', fontWeight: 900 }}>
+                {family.parentName}
+              </h2>
               <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--neo-muted)', marginTop: '2px' }}>
-                Wali Utama • Kode keluarga {family.familyCode}
+                Wali Utama • Kode {family.familyCode}
+              </div>
+              <div className="truncate" style={{ fontSize: '11.5px', fontWeight: 700, color: 'var(--neo-muted)', marginTop: '4px' }}>
+                {family.parentEmail} • {family.parentPhone}
               </div>
             </div>
-          </div>
+            <NeoButton
+              variant="secondary"
+              size="sm"
+              fullWidth={false}
+              icon={<Pencil size={14} strokeWidth={2.75} />}
+              onClick={() => setProfileView('edit')}
+            >
+              Edit Profil
+            </NeoButton>
+          </NeoCard>
 
           <NeoCard variant="surface" padding="16px" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
             <strong style={{ fontSize: '13.5px', fontWeight: 900 }}>Anggota Keluarga Anda</strong>
@@ -897,14 +958,15 @@ export const OrtuScreens: React.FC = () => {
                         height: '36px',
                         borderRadius: '10px',
                         border: '2px solid #000',
-                        background: cid === 'raka' ? 'var(--neo-mint)' : 'var(--neo-magenta)',
+                        background: `var(--neo-${c.avatarColor})`,
                         display: 'grid',
                         placeItems: 'center',
+                        fontSize: c.avatarEmoji ? '17px' : '14px',
                         fontWeight: 900,
                         flexShrink: 0,
                       }}
                     >
-                      {c.name[0]}
+                      {c.avatarEmoji || c.name[0]}
                     </span>
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <strong className="truncate" style={{ display: 'block', fontSize: '13.5px' }}>
@@ -1012,6 +1074,45 @@ export const OrtuScreens: React.FC = () => {
                 ariaLabel="Verifikasi biometrik orang tua"
               />
             </div>
+            <hr className="neo-divider" />
+            <button
+              type="button"
+              onClick={() => setProfileView('pin')}
+              className="neo-pressable"
+              style={{
+                width: '100%',
+                minHeight: '44px',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: '8px',
+                textAlign: 'left',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+                <span
+                  style={{
+                    width: '34px',
+                    height: '34px',
+                    borderRadius: '10px',
+                    border: '2px solid #000',
+                    background: 'var(--neo-yellow)',
+                    display: 'grid',
+                    placeItems: 'center',
+                    flexShrink: 0,
+                  }}
+                >
+                  <KeyRound size={16} strokeWidth={2.75} />
+                </span>
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontSize: '12.5px', fontWeight: 800 }}>Ubah PIN Transaksi</div>
+                  <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--neo-muted)' }}>
+                    Perbarui PIN 6 digit keamanan Anda
+                  </div>
+                </div>
+              </div>
+              <ChevronRight size={16} strokeWidth={2.75} style={{ flexShrink: 0 }} />
+            </button>
           </NeoCard>
 
           <NeoButton

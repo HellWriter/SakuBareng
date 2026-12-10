@@ -7,6 +7,7 @@ interface NeoHeaderProps {
   title: string;
   subtitle?: string;
   backTo?: ScreenId;
+  onBack?: () => void;
   rightSlot?: React.ReactNode;
   bg?: string;
 }
@@ -15,6 +16,7 @@ export const NeoHeader: React.FC<NeoHeaderProps> = ({
   title,
   subtitle,
   backTo,
+  onBack,
   rightSlot,
   bg = 'var(--neo-canvas)',
 }) => {
@@ -33,11 +35,11 @@ export const NeoHeader: React.FC<NeoHeaderProps> = ({
         flex: 'none',
       }}
     >
-      {backTo && (
+      {(backTo || onBack) && (
         <button
           type="button"
           aria-label="Kembali"
-          onClick={() => go(backTo)}
+          onClick={() => (onBack ? onBack() : backTo ? go(backTo) : undefined)}
           className="neo-pressable"
           style={{
             width: '44px',

@@ -9,7 +9,9 @@ import {
   Clock,
   CreditCard,
   Gift,
+  KeyRound,
   LogOut,
+  Pencil,
   Plus,
   PlusCircle,
   QrCode,
@@ -28,7 +30,9 @@ import {
   NeoBottomNav,
   NeoButton,
   NeoCard,
+  NeoChangePinView,
   NeoCurrencyInput,
+  NeoEditProfileView,
   NeoHeader,
   NeoInput,
   NeoPieChart,
@@ -107,8 +111,12 @@ export const AnakScreens: React.FC = () => {
     createGoal,
     submitMoneyRequest,
     toggleAnakSetting,
+    updateChildProfile,
+    changePin,
     openService,
   } = useApp();
+
+  const [profileView, setProfileView] = useState<'main' | 'edit' | 'pin'>('main');
 
   const child = childrenMap[activeAnakId];
   const childTxs = transactions.filter(
@@ -162,7 +170,10 @@ export const AnakScreens: React.FC = () => {
     if (screen !== 'A15') {
       setVaStage('input');
     }
-  }, [screen]);
+    if (screen !== 'A4') {
+      setProfileView('main');
+    }
+  }, [screen, activeAnakId]);
 
   const handleTxTap = (txId: string, isOutflow: boolean, hasReceipt: boolean) => {
     if (isOutflow && !hasReceipt) {
@@ -198,15 +209,15 @@ export const AnakScreens: React.FC = () => {
               height: '44px',
               borderRadius: '12px',
               border: 'var(--border-ctl)',
-              background: 'var(--neo-mint)',
+              background: `var(--neo-${child.avatarColor})`,
               display: 'grid',
               placeItems: 'center',
-              fontSize: '17px',
+              fontSize: child.avatarEmoji ? '20px' : '17px',
               fontWeight: 900,
               flexShrink: 0,
             }}
           >
-            {child.name[0]}
+            {child.avatarEmoji || child.name[0]}
           </button>
         </div>
 
@@ -634,37 +645,86 @@ export const AnakScreens: React.FC = () => {
   }
 
   if (screen === 'A4') {
+    if (profileView === 'edit') {
+      return (
+        <NeoEditProfileView
+          role="anak"
+          initialName={child.name}
+          initialLevel={child.level}
+          initialEmail={child.email}
+          initialPhone={child.phone}
+          initialColor={child.avatarColor}
+          initialEmoji={child.avatarEmoji}
+          onBack={() => setProfileView('main')}
+          onSave={(data) => {
+            updateChildProfile(activeAnakId, {
+              name: data.name,
+              level: data.level || child.level,
+              email: data.email,
+              phone: data.phone,
+              avatarColor: data.avatarColor,
+              avatarEmoji: data.avatarEmoji,
+            });
+            showToast('Profil kamu berhasil diperbarui!');
+            setProfileView('main');
+          }}
+        />
+      );
+    }
+    if (profileView === 'pin') {
+      return (
+        <NeoChangePinView
+          role="anak"
+          onBack={() => setProfileView('main')}
+          onSubmitPin={(oldP, newP, confP) => changePin('anak', oldP, newP, confP)}
+        />
+      );
+    }
+
     return (
       <div className="neo-screen">
         {/* Consistent Root Tab Header */}
         <NeoHeader title="Profil Kamu" subtitle={`${family.familyName} • Kode ${family.familyCode}`} />
         <div className="neo-scroll-body">
-          <NeoCard variant="surface" padding="16px" style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <div
-              style={{
-                width: '56px',
-                height: '56px',
-                borderRadius: '16px',
-                border: 'var(--border-hero)',
-                background: 'var(--neo-mint)',
-                display: 'grid',
-                placeItems: 'center',
-                fontSize: '24px',
-                fontWeight: 900,
-                flexShrink: 0,
-              }}
-            >
-              {child.name[0]}
-            </div>
-            <div style={{ minWidth: 0, flex: 1 }}>
-              <h2 className="truncate" style={{ margin: 0, fontSize: '19px', fontWeight: 900 }}>
-                {child.name}
-              </h2>
-              <div className="truncate" style={{ fontSize: '12.5px', fontWeight: 600, color: 'var(--neo-muted)', marginTop: '2px' }}>
-                {child.level} • {family.familyName}
+          <NeoCard variant="surface" padding="16px" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+              <div
+                style={{
+                  width: '56px',
+                  height: '56px',
+                  borderRadius: '16px',
+                  border: 'var(--border-hero)',
+                  background: `var(--neo-${child.avatarColor})`,
+                  display: 'grid',
+                  placeItems: 'center',
+                  fontSize: child.avatarEmoji ? '26px' : '24px',
+                  fontWeight: 900,
+                  flexShrink: 0,
+                }}
+              >
+                {child.avatarEmoji || child.name[0]}
               </div>
+              <div style={{ minWidth: 0, flex: 1 }}>
+                <h2 className="truncate" style={{ margin: 0, fontSize: '19px', fontWeight: 900 }}>
+                  {child.name}
+                </h2>
+                <div className="truncate" style={{ fontSize: '12px', fontWeight: 600, color: 'var(--neo-muted)', marginTop: '2px' }}>
+                  {child.level} • {family.familyName}
+                </div>
+                <div className="truncate" style={{ fontSize: '11.5px', fontWeight: 700, color: 'var(--neo-muted)', marginTop: '2px' }}>
+                  {child.email} • {child.phone}
+                </div>
+              </div>
+              <NeoBadge color="lime">Aktif</NeoBadge>
             </div>
-            <NeoBadge color="lime">Aktif</NeoBadge>
+            <NeoButton
+              variant="secondary"
+              size="sm"
+              icon={<Pencil size={14} strokeWidth={2.75} />}
+              onClick={() => setProfileView('edit')}
+            >
+              Edit Profil Kamu
+            </NeoButton>
           </NeoCard>
 
           <NeoCard variant="surface" padding="16px" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
@@ -704,6 +764,45 @@ export const AnakScreens: React.FC = () => {
                 ariaLabel="Verifikasi biometrik akun anak"
               />
             </div>
+            <hr className="neo-divider" />
+            <button
+              type="button"
+              onClick={() => setProfileView('pin')}
+              className="neo-pressable"
+              style={{
+                width: '100%',
+                minHeight: '44px',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: '8px',
+                textAlign: 'left',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+                <span
+                  style={{
+                    width: '34px',
+                    height: '34px',
+                    borderRadius: '10px',
+                    border: '2px solid #000',
+                    background: 'var(--neo-yellow)',
+                    display: 'grid',
+                    placeItems: 'center',
+                    flexShrink: 0,
+                  }}
+                >
+                  <KeyRound size={16} strokeWidth={2.75} />
+                </span>
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontSize: '13px', fontWeight: 800 }}>Ubah PIN Transaksi</div>
+                  <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--neo-muted)' }}>
+                    Perbarui PIN 6 digit keamanan kamu
+                  </div>
+                </div>
+              </div>
+              <ChevronRight size={16} strokeWidth={2.75} style={{ flexShrink: 0 }} />
+            </button>
             <hr className="neo-divider" />
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
               <span style={{ fontSize: '13px', fontWeight: 700 }}>Pengingat unggah struk</span>

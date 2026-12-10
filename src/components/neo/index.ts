@@ -9,3 +9,4 @@ export * from './NeoStarburst';
 export * from './NeoCharts';
 export * from './NeoChildSwitcher';
 export * from './BrandLogo';
+export * from './ProfileSubViews';

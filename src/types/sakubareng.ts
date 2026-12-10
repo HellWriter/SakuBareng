@@ -103,6 +103,10 @@ export interface ChildProfile {
   id: ChildId;
   name: string;
   level: string;
+  email: string;
+  phone: string;
+  avatarColor: 'lime' | 'mint' | 'violet' | 'yellow' | 'magenta';
+  avatarEmoji: string;
   saldo: number;
   spentToday: number;
   spentMonth: number;
@@ -116,6 +120,10 @@ export interface ChildProfile {
 
 export interface FamilySettings {
   parentName: string;
+  parentEmail: string;
+  parentPhone: string;
+  parentAvatarColor: 'lime' | 'mint' | 'violet' | 'yellow' | 'magenta';
+  parentAvatarEmoji: string;
   familyName: string;
   familyCode: string;
   parentBalance: number;

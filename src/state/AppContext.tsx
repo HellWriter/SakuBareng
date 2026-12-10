@@ -130,6 +130,16 @@ interface AppContextValue {
   ) => boolean;
   removeParentPaymentMethod: (id: string) => void;
   updateLimits: (childId: ChildId, patch: Partial<ChildLimits>) => void;
+  updateChildProfile: (
+    childId: ChildId,
+    patch: Partial<Pick<ChildProfile, 'name' | 'level' | 'email' | 'phone' | 'avatarColor' | 'avatarEmoji'>>
+  ) => void;
+  changePin: (
+    role: UserRole,
+    oldPin: string,
+    newPin: string,
+    confirmPin: string
+  ) => { ok: boolean; error?: string };
   toggleAnakSetting: (
     childId: ChildId,
     key: 'remindReceipt' | 'remindLimitLow' | 'biometricEnabled'
@@ -1180,6 +1190,52 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }));
   };
 
+  const updateChildProfile = (
+    childId: ChildId,
+    patch: Partial<Pick<ChildProfile, 'name' | 'level' | 'email' | 'phone' | 'avatarColor' | 'avatarEmoji'>>
+  ) => {
+    setChildrenMap((prev) => ({
+      ...prev,
+      [childId]: {
+        ...prev[childId],
+        ...patch,
+      },
+    }));
+  };
+
+  const changePin = (
+    role: UserRole,
+    oldPin: string,
+    newPin: string,
+    confirmPin: string
+  ): { ok: boolean; error?: string } => {
+    const currentPin = role === 'ortu' ? family.approvalPin : childrenMap[activeAnakId].pin;
+    if (oldPin.trim() !== currentPin) {
+      return { ok: false, error: 'PIN lama tidak sesuai.' };
+    }
+    if (!/^\d{6}$/.test(newPin)) {
+      return { ok: false, error: 'PIN baru harus tepat 6 digit angka.' };
+    }
+    if (newPin === oldPin) {
+      return { ok: false, error: 'PIN baru harus berbeda dari PIN lama.' };
+    }
+    if (newPin !== confirmPin) {
+      return { ok: false, error: 'Konfirmasi PIN baru tidak cocok.' };
+    }
+    if (role === 'ortu') {
+      setFamily((prev) => ({ ...prev, approvalPin: newPin }));
+      showToast('PIN transaksi Orang Tua berhasil diperbarui!');
+    } else {
+      const cid = activeAnakId;
+      setChildrenMap((prev) => ({
+        ...prev,
+        [cid]: { ...prev[cid], pin: newPin },
+      }));
+      showToast('PIN transaksi kamu berhasil diperbarui!');
+    }
+    return { ok: true };
+  };
+
   const toggleAnakSetting = (
     childId: ChildId,
     key: 'remindReceipt' | 'remindLimitLow' | 'biometricEnabled'
@@ -1701,6 +1757,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       addParentPaymentMethod,
       removeParentPaymentMethod,
       updateLimits,
+      updateChildProfile,
+      changePin,
       toggleAnakSetting,
       markTxNormal,
       payBill,
