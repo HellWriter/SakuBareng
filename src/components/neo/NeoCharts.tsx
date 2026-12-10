@@ -10,8 +10,38 @@ export const TIME_RANGE_OPTIONS: { label: string; value: TimeRangePreset }[] = [
   { label: 'Mingguan', value: '1W' },
   { label: 'Bulanan', value: '1M' },
   { label: 'Tahunan', value: '1Y' },
-  { label: 'Custom', value: 'CUSTOM' },
 ];
+
+export function getPresetDateRange(preset: TimeRangePreset): { start: string; end: string } {
+  if (preset === '1D') return { start: TODAY_ISO, end: TODAY_ISO };
+  if (preset === '1W') return { start: '2026-12-04', end: TODAY_ISO };
+  if (preset === '1M') return { start: '2026-11-11', end: TODAY_ISO };
+  return { start: '2026-01-01', end: TODAY_ISO };
+}
+
+export function computeAverageSpending(
+  totalOut: number,
+  preset: TimeRangePreset,
+  customStart: string,
+  customEnd: string
+): { value: number; unitLabel: string } {
+  if (totalOut <= 0) {
+    if (preset === '1D') return { value: 0, unitLabel: 'Hari ini' };
+    if (preset === '1Y') return { value: 0, unitLabel: 'Per bulan' };
+    return { value: 0, unitLabel: 'Per hari' };
+  }
+  if (preset === '1D') return { value: totalOut, unitLabel: 'Hari ini' };
+  if (preset === '1W') return { value: Math.round(totalOut / 7), unitLabel: 'Per hari (7 hari)' };
+  if (preset === '1M') return { value: Math.round(totalOut / 30), unitLabel: 'Per hari (30 hari)' };
+  if (preset === '1Y') return { value: Math.round(totalOut / 12), unitLabel: 'Per bulan (1 tahun)' };
+  const sMs = Date.parse(customStart);
+  const eMs = Date.parse(customEnd);
+  const days =
+    Number.isFinite(sMs) && Number.isFinite(eMs) && eMs >= sMs
+      ? Math.max(1, Math.round((eMs - sMs) / 86_400_000) + 1)
+      : 1;
+  return { value: Math.round(totalOut / days), unitLabel: `Per hari (${days} hari)` };
+}
 
 export function filterOutflowsByRange(
   transactions: Transaction[],
@@ -332,7 +362,7 @@ export const NeoPieChart: React.FC<NeoPieChartProps> = ({
         height={size}
         viewBox={`0 0 ${size} ${size}`}
         role="img"
-        aria-label={`Diagram pie pengeluaran total ${formatRp(total)}`}
+        aria-label={`Ringkasan kategori pengeluaran total ${formatRp(total)}`}
       >
         {total <= 0 || data.length === 0 ? (
           <>

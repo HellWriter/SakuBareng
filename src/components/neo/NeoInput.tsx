@@ -1,4 +1,5 @@
 import React, { useId } from 'react';
+import { ChevronDown } from 'lucide-react';
 
 interface NeoInputProps extends React.InputHTMLAttributes<HTMLInputElement> {
   label: string;
@@ -61,6 +62,80 @@ export const NeoInput: React.FC<NeoInputProps> = ({
     </div>
   );
 };
+
+interface SelectOption<T extends string> {
+  label: string;
+  value: T;
+}
+
+interface NeoSelectProps<T extends string> {
+  label?: string;
+  ariaLabel?: string;
+  value: T;
+  options: SelectOption<T>[];
+  onChange: (val: T) => void;
+}
+
+export function NeoSelect<T extends string>({
+  label,
+  ariaLabel,
+  value,
+  options,
+  onChange,
+}: NeoSelectProps<T>) {
+  const selectId = useId();
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+      {label && (
+        <label htmlFor={selectId} style={{ fontSize: '12px', fontWeight: 700 }}>
+          {label}
+        </label>
+      )}
+      <div style={{ position: 'relative' }}>
+        <select
+          id={selectId}
+          aria-label={ariaLabel || label}
+          value={value}
+          onChange={(e) => onChange(e.target.value as T)}
+          style={{
+            height: '44px',
+            width: '100%',
+            padding: '0 38px 0 12px',
+            borderRadius: 'var(--r-input)',
+            border: 'var(--border-card)',
+            background: 'var(--neo-surface)',
+            color: 'var(--neo-ink)',
+            fontFamily: 'inherit',
+            fontSize: '13px',
+            fontWeight: 800,
+            appearance: 'none',
+            WebkitAppearance: 'none',
+            cursor: 'pointer',
+          }}
+        >
+          {options.map((opt) => (
+            <option key={opt.value} value={opt.value}>
+              {opt.label}
+            </option>
+          ))}
+        </select>
+        <ChevronDown
+          size={17}
+          strokeWidth={2.75}
+          aria-hidden="true"
+          style={{
+            position: 'absolute',
+            right: '12px',
+            top: '50%',
+            transform: 'translateY(-50%)',
+            pointerEvents: 'none',
+            color: 'var(--neo-ink)',
+          }}
+        />
+      </div>
+    </div>
+  );
+}
 
 export const MAX_RUPIAH_INPUT = 99_999_999; // 8 digits max (< Rp 100 juta)
 

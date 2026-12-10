@@ -29,6 +29,7 @@ import {
   NeoPieChart,
   NeoProgressBar,
   NeoQuickChips,
+  NeoSelect,
   NeoSpendingChartCard,
   NeoSplitBadge,
   NeoStarburst,
@@ -36,7 +37,9 @@ import {
   NeoTextarea,
   NeoToggle,
   TIME_RANGE_OPTIONS,
+  computeAverageSpending,
   filterOutflowsByRange,
+  getPresetDateRange,
   resolveBrandKey,
   summarizeCategories,
 } from '../../components/neo';
@@ -127,7 +130,7 @@ export const OrtuScreens: React.FC = () => {
 
   // Chart & Statistik (B1 & B12) state
   const [chartPreset, setChartPreset] = useState<TimeRangePreset>('1W');
-  const [customStart, setCustomStart] = useState('2026-11-15');
+  const [customStart, setCustomStart] = useState('2026-12-04');
   const [customEnd, setCustomEnd] = useState(TODAY_ISO);
   const [pieCatFilter, setPieCatFilter] = useState<TxCategory | null>(null);
 
@@ -594,16 +597,19 @@ export const OrtuScreens: React.FC = () => {
           backTo="B1"
         />
         <div className="neo-scroll-body">
-          <NeoQuickChips
-            compact
+          <NeoSelect<'Semua' | 'Belum ada struk' | 'Besar'>
+            label="Filter Aktivitas"
             ariaLabel="Filter transaksi anak"
+            value={txFilter}
+            onChange={setTxFilter}
             options={[
-              { label: 'Semua', value: 'Semua' },
-              { label: 'Belum ada struk', value: 'Belum ada struk' },
-              { label: 'Besar (≥25rb)', value: 'Besar' },
+              { label: `Semua Pengeluaran (${outflows.length})`, value: 'Semua' },
+              {
+                label: `Belum Ada Struk (${outflows.filter((t) => !t.hasReceipt).length})`,
+                value: 'Belum ada struk',
+              },
+              { label: 'Transaksi Besar (≥ Rp 25.000)', value: 'Besar' },
             ]}
-            selected={txFilter}
-            onSelect={setTxFilter}
           />
 
           <NeoCard variant="surface" padding="12px 16px" style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
@@ -1675,7 +1681,7 @@ export const OrtuScreens: React.FC = () => {
       customEnd
     );
     const totalOut = rangedOutflows.reduce((acc, t) => acc + Math.abs(t.amount), 0);
-    const avgOut = rangedOutflows.length > 0 ? Math.round(totalOut / rangedOutflows.length) : 0;
+    const avgSpending = computeAverageSpending(totalOut, chartPreset, customStart, customEnd);
     const pieData = summarizeCategories(rangedOutflows);
     const displayedList = pieCatFilter
       ? rangedOutflows.filter((t) => t.category === pieCatFilter)
@@ -1699,50 +1705,59 @@ export const OrtuScreens: React.FC = () => {
               options={TIME_RANGE_OPTIONS}
               selected={chartPreset}
               onSelect={(p) => {
+                const range = getPresetDateRange(p);
                 setChartPreset(p);
+                setCustomStart(range.start);
+                setCustomEnd(range.end);
                 setPieCatFilter(null);
               }}
             />
-            {chartPreset === 'CUSTOM' && (
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
-                <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '11.5px', fontWeight: 700 }}>
-                  <span>Dari tanggal</span>
-                  <input
-                    type="date"
-                    value={customStart}
-                    max={TODAY_ISO}
-                    onChange={(e) => setCustomStart(e.target.value)}
-                    style={{
-                      height: '44px',
-                      padding: '0 8px',
-                      borderRadius: '10px',
-                      border: '2px solid #000',
-                      background: 'var(--neo-canvas)',
-                      fontSize: '12px',
-                      fontWeight: 700,
-                    }}
-                  />
-                </label>
-                <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '11.5px', fontWeight: 700 }}>
-                  <span>Sampai tanggal</span>
-                  <input
-                    type="date"
-                    value={customEnd}
-                    max={TODAY_ISO}
-                    onChange={(e) => setCustomEnd(e.target.value)}
-                    style={{
-                      height: '44px',
-                      padding: '0 8px',
-                      borderRadius: '10px',
-                      border: '2px solid #000',
-                      background: 'var(--neo-canvas)',
-                      fontSize: '12px',
-                      fontWeight: 700,
-                    }}
-                  />
-                </label>
-              </div>
-            )}
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+              <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '11.5px', fontWeight: 700 }}>
+                <span>Dari tanggal</span>
+                <input
+                  type="date"
+                  value={customStart}
+                  max={TODAY_ISO}
+                  onChange={(e) => {
+                    setCustomStart(e.target.value);
+                    setChartPreset('CUSTOM');
+                    setPieCatFilter(null);
+                  }}
+                  style={{
+                    height: '44px',
+                    padding: '0 8px',
+                    borderRadius: '10px',
+                    border: '2px solid #000',
+                    background: 'var(--neo-canvas)',
+                    fontSize: '12px',
+                    fontWeight: 700,
+                  }}
+                />
+              </label>
+              <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '11.5px', fontWeight: 700 }}>
+                <span>Sampai tanggal</span>
+                <input
+                  type="date"
+                  value={customEnd}
+                  max={TODAY_ISO}
+                  onChange={(e) => {
+                    setCustomEnd(e.target.value);
+                    setChartPreset('CUSTOM');
+                    setPieCatFilter(null);
+                  }}
+                  style={{
+                    height: '44px',
+                    padding: '0 8px',
+                    borderRadius: '10px',
+                    border: '2px solid #000',
+                    background: 'var(--neo-canvas)',
+                    fontSize: '12px',
+                    fontWeight: 700,
+                  }}
+                />
+              </label>
+            </div>
           </NeoCard>
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
@@ -1754,17 +1769,17 @@ export const OrtuScreens: React.FC = () => {
               <span style={{ fontSize: '11px', fontWeight: 700 }}>{rangedOutflows.length} transaksi</span>
             </NeoCard>
             <NeoCard variant="surface" padding="12px" style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-              <span style={{ fontSize: '11.5px', fontWeight: 700, color: 'var(--neo-muted)' }}>Rata-rata / Transaksi</span>
-              <strong className="tabular-nums" style={{ fontSize: getBalanceFontSize(avgOut, 'stat'), fontWeight: 900, wordBreak: 'break-word' }}>
-                {formatRp(avgOut)}
+              <span style={{ fontSize: '11.5px', fontWeight: 700, color: 'var(--neo-muted)' }}>Rata-Rata Pengeluaran</span>
+              <strong className="tabular-nums" style={{ fontSize: getBalanceFontSize(avgSpending.value, 'stat'), fontWeight: 900, wordBreak: 'break-word' }}>
+                {formatRp(avgSpending.value)}
               </strong>
-              <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--neo-muted)' }}>Periode terpilih</span>
+              <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--neo-muted)' }}>{avgSpending.unitLabel}</span>
             </NeoCard>
           </div>
 
           <NeoCard variant="surface" padding="16px" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-              <strong style={{ fontSize: '14px', fontWeight: 900 }}>Pie Chart Kategori</strong>
+              <strong style={{ fontSize: '14px', fontWeight: 900 }}>Proporsi Kategori</strong>
               {pieCatFilter && (
                 <NeoButton variant="secondary" size="sm" fullWidth={false} onClick={() => setPieCatFilter(null)}>
                   Semua

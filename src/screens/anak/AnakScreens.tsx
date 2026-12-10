@@ -30,13 +30,16 @@ import {
   NeoPieChart,
   NeoProgressBar,
   NeoQuickChips,
+  NeoSelect,
   NeoSpendingChartCard,
   NeoSplitBadge,
   NeoStarburst,
   NeoTextarea,
   NeoToggle,
   TIME_RANGE_OPTIONS,
+  computeAverageSpending,
   filterOutflowsByRange,
+  getPresetDateRange,
   resolveBrandKey,
   summarizeCategories,
 } from '../../components/neo';
@@ -136,7 +139,7 @@ export const AnakScreens: React.FC = () => {
   const [depositAmount, setDepositAmount] = useState(100000);
   const [newGoalTitle, setNewGoalTitle] = useState('Kamera Mirrorless');
   const [newGoalTarget, setNewGoalTarget] = useState(4500000);
-  const [newGoalDate, setNewGoalDate] = useState('Agustus 2027');
+  const [newGoalDate, setNewGoalDate] = useState('2027-08-31');
   const [newGoalInit, setNewGoalInit] = useState(0);
   const [reqAmount, setReqAmount] = useState(150000);
   const [reqReason, setReqReason] = useState('Beli buku Basis Data dan biaya print laporan');
@@ -144,7 +147,7 @@ export const AnakScreens: React.FC = () => {
   const [reqPhoto, setReqPhoto] = useState(false);
 
   const [chartPreset, setChartPreset] = useState<TimeRangePreset>('1W');
-  const [customStart, setCustomStart] = useState('2026-11-15');
+  const [customStart, setCustomStart] = useState('2026-12-04');
   const [customEnd, setCustomEnd] = useState(TODAY_ISO);
   const [pieCatFilter, setPieCatFilter] = useState<TxCategory | null>(null);
 
@@ -432,17 +435,17 @@ export const AnakScreens: React.FC = () => {
         {/* Root Tab Header: no redundant Back button */}
         <NeoHeader title="Riwayat Transaksi" subtitle={`Saldo kamu ${formatRp(child.saldo)}`} />
         <div className="neo-scroll-body">
-          <NeoQuickChips
-            compact
+          <NeoSelect<'Semua' | 'Masuk' | 'Keluar' | 'Belum ada struk'>
+            label="Filter Transaksi"
             ariaLabel="Filter riwayat transaksi"
+            value={historyFilter}
+            onChange={setHistoryFilter}
             options={[
-              { label: 'Semua', value: 'Semua' },
-              { label: 'Masuk', value: 'Masuk' },
-              { label: 'Keluar', value: 'Keluar' },
-              { label: `Belum ada struk (${missingReceiptTxs.length})`, value: 'Belum ada struk' },
+              { label: `Semua Transaksi (${childTxs.length})`, value: 'Semua' },
+              { label: 'Uang Masuk', value: 'Masuk' },
+              { label: 'Pengeluaran', value: 'Keluar' },
+              { label: `Belum Ada Struk (${missingReceiptTxs.length})`, value: 'Belum ada struk' },
             ]}
-            selected={historyFilter}
-            onSelect={setHistoryFilter}
           />
 
           {missingReceiptTxs.length > 0 && (
@@ -1480,15 +1483,52 @@ export const AnakScreens: React.FC = () => {
   }
 
   if (screen === 'A11') {
+    const formatGoalDate = (iso: string): string => {
+      const m = iso.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (!m) return iso;
+      const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+      const monthName = months[Math.max(0, Math.min(11, parseInt(m[2], 10) - 1))];
+      return `${parseInt(m[3], 10)} ${monthName} ${m[1]}`;
+    };
     const invalidGoal =
-      newGoalTitle.trim().length < 2 || newGoalTarget < 10000 || newGoalInit > child.saldo;
+      newGoalTitle.trim().length < 2 || newGoalTarget < 10000 || !newGoalDate || newGoalInit > child.saldo;
     return (
       <div className="neo-screen">
         <NeoHeader title="Tujuan Baru" subtitle="Buat target tabungan baru kamu" backTo="A9" />
         <div className="neo-scroll-body">
           <NeoInput label="Nama Tujuan" value={newGoalTitle} onChange={(e) => setNewGoalTitle(e.target.value)} />
           <NeoCurrencyInput label="Target Nominal (min. Rp 10.000)" value={newGoalTarget} onChange={setNewGoalTarget} />
-          <NeoInput label="Target Waktu" value={newGoalDate} onChange={(e) => setNewGoalDate(e.target.value)} />
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+              <label htmlFor="goal-target-date" style={{ fontSize: '12px', fontWeight: 700 }}>
+                Target Waktu
+              </label>
+              {newGoalDate && (
+                <span style={{ fontSize: '11.5px', fontWeight: 800, color: 'var(--neo-muted)' }}>
+                  {formatGoalDate(newGoalDate)}
+                </span>
+              )}
+            </div>
+            <input
+              id="goal-target-date"
+              type="date"
+              min={TODAY_ISO}
+              value={newGoalDate}
+              onChange={(e) => setNewGoalDate(e.target.value)}
+              style={{
+                height: '48px',
+                width: '100%',
+                padding: '0 12px',
+                borderRadius: 'var(--r-input)',
+                border: 'var(--border-card)',
+                background: 'var(--neo-surface)',
+                color: 'var(--neo-ink)',
+                fontFamily: 'inherit',
+                fontSize: '14px',
+                fontWeight: 700,
+              }}
+            />
+          </div>
           <NeoCurrencyInput
             label="Setoran Awal (opsional)"
             value={newGoalInit}
@@ -1500,7 +1540,7 @@ export const AnakScreens: React.FC = () => {
           <NeoButton
             variant="primary"
             disabled={invalidGoal}
-            onClick={() => createGoal(newGoalTitle, newGoalTarget, newGoalDate, newGoalInit)}
+            onClick={() => createGoal(newGoalTitle, newGoalTarget, formatGoalDate(newGoalDate), newGoalInit)}
           >
             Simpan Tujuan
           </NeoButton>
@@ -1769,7 +1809,7 @@ export const AnakScreens: React.FC = () => {
       customEnd
     );
     const totalOut = rangedOutflows.reduce((acc, t) => acc + Math.abs(t.amount), 0);
-    const avgOut = rangedOutflows.length > 0 ? Math.round(totalOut / rangedOutflows.length) : 0;
+    const avgSpending = computeAverageSpending(totalOut, chartPreset, customStart, customEnd);
     const pieData = summarizeCategories(rangedOutflows);
     const displayedList = pieCatFilter
       ? rangedOutflows.filter((t) => t.category === pieCatFilter)
@@ -1791,50 +1831,59 @@ export const AnakScreens: React.FC = () => {
               options={TIME_RANGE_OPTIONS}
               selected={chartPreset}
               onSelect={(p) => {
+                const range = getPresetDateRange(p);
                 setChartPreset(p);
+                setCustomStart(range.start);
+                setCustomEnd(range.end);
                 setPieCatFilter(null);
               }}
             />
-            {chartPreset === 'CUSTOM' && (
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
-                <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '11.5px', fontWeight: 700 }}>
-                  <span>Dari tanggal</span>
-                  <input
-                    type="date"
-                    value={customStart}
-                    max={TODAY_ISO}
-                    onChange={(e) => setCustomStart(e.target.value)}
-                    style={{
-                      height: '44px',
-                      padding: '0 8px',
-                      borderRadius: '10px',
-                      border: '2px solid #000',
-                      background: 'var(--neo-canvas)',
-                      fontSize: '12px',
-                      fontWeight: 700,
-                    }}
-                  />
-                </label>
-                <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '11.5px', fontWeight: 700 }}>
-                  <span>Sampai tanggal</span>
-                  <input
-                    type="date"
-                    value={customEnd}
-                    max={TODAY_ISO}
-                    onChange={(e) => setCustomEnd(e.target.value)}
-                    style={{
-                      height: '44px',
-                      padding: '0 8px',
-                      borderRadius: '10px',
-                      border: '2px solid #000',
-                      background: 'var(--neo-canvas)',
-                      fontSize: '12px',
-                      fontWeight: 700,
-                    }}
-                  />
-                </label>
-              </div>
-            )}
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+              <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '11.5px', fontWeight: 700 }}>
+                <span>Dari tanggal</span>
+                <input
+                  type="date"
+                  value={customStart}
+                  max={TODAY_ISO}
+                  onChange={(e) => {
+                    setCustomStart(e.target.value);
+                    setChartPreset('CUSTOM');
+                    setPieCatFilter(null);
+                  }}
+                  style={{
+                    height: '44px',
+                    padding: '0 8px',
+                    borderRadius: '10px',
+                    border: '2px solid #000',
+                    background: 'var(--neo-canvas)',
+                    fontSize: '12px',
+                    fontWeight: 700,
+                  }}
+                />
+              </label>
+              <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '11.5px', fontWeight: 700 }}>
+                <span>Sampai tanggal</span>
+                <input
+                  type="date"
+                  value={customEnd}
+                  max={TODAY_ISO}
+                  onChange={(e) => {
+                    setCustomEnd(e.target.value);
+                    setChartPreset('CUSTOM');
+                    setPieCatFilter(null);
+                  }}
+                  style={{
+                    height: '44px',
+                    padding: '0 8px',
+                    borderRadius: '10px',
+                    border: '2px solid #000',
+                    background: 'var(--neo-canvas)',
+                    fontSize: '12px',
+                    fontWeight: 700,
+                  }}
+                />
+              </label>
+            </div>
           </NeoCard>
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
@@ -1846,17 +1895,17 @@ export const AnakScreens: React.FC = () => {
               <span style={{ fontSize: '11px', fontWeight: 700 }}>{rangedOutflows.length} transaksi</span>
             </NeoCard>
             <NeoCard variant="surface" padding="12px" style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-              <span style={{ fontSize: '11.5px', fontWeight: 700, color: 'var(--neo-muted)' }}>Rata-rata / Transaksi</span>
-              <strong className="tabular-nums" style={{ fontSize: getBalanceFontSize(avgOut, 'stat'), fontWeight: 900, wordBreak: 'break-word' }}>
-                {formatRp(avgOut)}
+              <span style={{ fontSize: '11.5px', fontWeight: 700, color: 'var(--neo-muted)' }}>Rata-Rata Pengeluaran</span>
+              <strong className="tabular-nums" style={{ fontSize: getBalanceFontSize(avgSpending.value, 'stat'), fontWeight: 900, wordBreak: 'break-word' }}>
+                {formatRp(avgSpending.value)}
               </strong>
-              <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--neo-muted)' }}>Periode terpilih</span>
+              <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--neo-muted)' }}>{avgSpending.unitLabel}</span>
             </NeoCard>
           </div>
 
           <NeoCard variant="surface" padding="16px" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-              <strong style={{ fontSize: '14px', fontWeight: 900 }}>Proporsi Kategori (Pie Chart)</strong>
+              <strong style={{ fontSize: '14px', fontWeight: 900 }}>Proporsi Kategori</strong>
               {pieCatFilter && (
                 <NeoButton variant="secondary" size="sm" fullWidth={false} onClick={() => setPieCatFilter(null)}>
                   Semua
