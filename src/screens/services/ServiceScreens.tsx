@@ -379,11 +379,15 @@ export const ServiceScreens: React.FC = () => {
                   className="neo-pressable"
                   style={{
                     minHeight: '44px',
+                    padding: '0 8px',
                     borderRadius: '10px',
                     border: active ? '2px solid #000' : '2px solid transparent',
                     background: active ? 'var(--neo-lime)' : 'transparent',
                     fontSize: '12.5px',
                     fontWeight: 900,
+                    display: 'grid',
+                    placeItems: 'center',
+                    textAlign: 'center',
                   }}
                 >
                   {tab.label}
@@ -392,7 +396,7 @@ export const ServiceScreens: React.FC = () => {
             })}
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '10px', alignItems: 'stretch' }}>
             {pulsaCatalog.map((item, idx) => {
               const active = idx === pulsaIdx;
               return (
@@ -401,7 +405,7 @@ export const ServiceScreens: React.FC = () => {
                   variant={active ? 'lime' : 'surface'}
                   padding="12px"
                   onClick={() => setPulsaIdx(idx)}
-                  style={{ display: 'flex', flexDirection: 'column', gap: '4px', justifyContent: 'space-between' }}
+                  style={{ display: 'flex', flexDirection: 'column', gap: '4px', justifyContent: 'space-between', height: '100%', minWidth: 0 }}
                 >
                   <strong style={{ fontSize: '13px', fontWeight: 900 }}>{item.label}</strong>
                   <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--neo-muted)' }}>{item.sub}</span>
@@ -517,11 +521,15 @@ export const ServiceScreens: React.FC = () => {
                   className="neo-pressable"
                   style={{
                     minHeight: '44px',
+                    padding: '0 8px',
                     borderRadius: '10px',
                     border: active ? '2px solid #000' : '2px solid transparent',
                     background: active ? 'var(--neo-mint)' : 'transparent',
                     fontSize: '12.5px',
                     fontWeight: 900,
+                    display: 'grid',
+                    placeItems: 'center',
+                    textAlign: 'center',
                   }}
                 >
                   {tab.label}
@@ -557,7 +565,7 @@ export const ServiceScreens: React.FC = () => {
                         prev.map((item) => (item.id === m.id ? { ...item, selected: !item.selected } : item))
                       )
                     }
-                    className="neo-pressable"
+                    className={m.isSelf ? undefined : 'neo-pressable'}
                     style={{
                       display: 'flex',
                       alignItems: 'center',
@@ -566,6 +574,7 @@ export const ServiceScreens: React.FC = () => {
                       minWidth: 0,
                       textAlign: 'left',
                       minHeight: '36px',
+                      cursor: m.isSelf ? 'default' : 'pointer',
                     }}
                   >
                     <span
