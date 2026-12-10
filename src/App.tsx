@@ -14,6 +14,7 @@ import { NeoBadge, NeoButton, NeoSplitBadge } from './components/neo';
 import { AuthScreens } from './screens/auth/AuthScreens';
 import { AnakScreens } from './screens/anak/AnakScreens';
 import { OrtuScreens } from './screens/ortu/OrtuScreens';
+import { ServiceScreens } from './screens/services/ServiceScreens';
 import { AppProvider, useApp } from './state/AppContext';
 import { formatRp } from './state/mockData';
 import { ChildId, ScreenId } from './types/sakubareng';
@@ -74,6 +75,17 @@ const SCREEN_GROUPS: {
       { id: 'B10', name: 'Top-Up Saldo' },
       { id: 'B11', name: 'Metode Bayar' },
       { id: 'B12', name: 'Statistik' },
+    ],
+  },
+  {
+    label: 'Layanan Transaksi (S)',
+    color: 'var(--neo-yellow)',
+    items: [
+      { id: 'S1', name: 'Bayar Tagihan' },
+      { id: 'S2', name: 'Beli Pulsa' },
+      { id: 'S3', name: 'Split Bill' },
+      { id: 'S4', name: 'Gift Keluarga' },
+      { id: 'S5', name: 'Transfer E-Wallet' },
     ],
   },
 ];
@@ -179,6 +191,7 @@ const PrototypeShell: React.FC = () => {
   const renderScreen = () => {
     if (screen.startsWith('C')) return <AuthScreens />;
     if (screen.startsWith('A')) return <AnakScreens />;
+    if (screen.startsWith('S')) return <ServiceScreens />;
     return <OrtuScreens />;
   };
 
@@ -198,7 +211,7 @@ const PrototypeShell: React.FC = () => {
               Panel QA & Navigasi Layar
             </div>
           </div>
-          <NeoSplitBadge left="35" right="LAYAR" color="lime" />
+          <NeoSplitBadge left="40" right="LAYAR" color="lime" />
         </div>
 
         {/* Role Quick Jump */}

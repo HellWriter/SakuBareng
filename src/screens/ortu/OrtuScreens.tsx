@@ -5,6 +5,7 @@ import {
   Clock,
   Copy,
   CreditCard,
+  Gift,
   Info,
   LogOut,
   Plus,
@@ -12,7 +13,9 @@ import {
   Receipt,
   Send,
   ShieldAlert,
+  Smartphone,
   Trash2,
+  Users,
   Wallet,
   X,
 } from 'lucide-react';
@@ -96,10 +99,14 @@ export const OrtuScreens: React.FC = () => {
     updateLimits,
     markTxNormal,
     setLogoutConfirmOpen,
+    openService,
   } = useApp();
 
   const child = childrenMap[selectedChildId];
-  const childTxs = transactions.filter((t) => t.childId === selectedChildId);
+  const childTxs = transactions.filter(
+    (t) => t.childId === selectedChildId && (t.actorRole ?? 'anak') === 'anak'
+  );
+  const ortuWalletTxs = transactions.filter((t) => t.actorRole === 'ortu');
   const childReqs = requests.filter((r) => r.childId === selectedChildId);
   const pendingReqs = childReqs.filter((r) => r.status === 'Menunggu');
   const decidedReqs = childReqs.filter((r) => r.status !== 'Menunggu');
@@ -443,6 +450,45 @@ export const OrtuScreens: React.FC = () => {
                 }
                 ariaLabel="Wajib unggah struk"
               />
+            </div>
+          </NeoCard>
+
+          {/* 5 Layanan Transaksi Keluarga (Mode Ortu) */}
+          <NeoCard variant="surface" padding="12px" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <strong style={{ fontSize: '13px', fontWeight: 900 }}>Layanan Keluarga</strong>
+              <NeoBadge color="violet">Dompet Wali</NeoBadge>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '6px' }}>
+              {[
+                { id: 'S1' as const, label: 'Tagihan', bg: 'var(--neo-yellow)', icon: <Receipt size={16} strokeWidth={2.5} /> },
+                { id: 'S2' as const, label: 'Pulsa', bg: 'var(--neo-mint)', icon: <Smartphone size={16} strokeWidth={2.5} /> },
+                { id: 'S5' as const, label: 'E-Wallet', bg: 'var(--neo-lime)', icon: <Wallet size={16} strokeWidth={2.5} /> },
+                { id: 'S3' as const, label: 'Patungan', bg: 'var(--neo-violet)', icon: <Users size={16} strokeWidth={2.5} /> },
+                { id: 'S4' as const, label: 'Hadiah', bg: 'var(--neo-magenta)', icon: <Gift size={16} strokeWidth={2.5} /> },
+              ].map((srv) => (
+                <button
+                  key={srv.id}
+                  type="button"
+                  onClick={() => openService(srv.id, 'ortu')}
+                  className="neo-pressable"
+                  style={{
+                    minHeight: '56px',
+                    padding: '6px 2px',
+                    borderRadius: '12px',
+                    border: '2px solid #000000',
+                    background: srv.bg,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '4px',
+                  }}
+                >
+                  {srv.icon}
+                  <span style={{ fontSize: '11px', fontWeight: 800, whiteSpace: 'nowrap' }}>{srv.label}</span>
+                </button>
+              ))}
             </div>
           </NeoCard>
 
@@ -1504,6 +1550,33 @@ export const OrtuScreens: React.FC = () => {
               </React.Fragment>
             ))}
           </NeoCard>
+
+          {ortuWalletTxs.length > 0 && (
+            <NeoCard variant="surface" padding="16px" style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <strong style={{ fontSize: '13.5px', fontWeight: 900 }}>Riwayat Layanan Dompet Wali</strong>
+              {ortuWalletTxs.slice(0, 4).map((tx, idx) => (
+                <React.Fragment key={tx.id}>
+                  {idx > 0 && <hr className="neo-divider" />}
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+                      <BrandLogo name={tx.title} size="sm" />
+                      <div style={{ minWidth: 0 }}>
+                        <div className="truncate" style={{ fontSize: '12.5px', fontWeight: 800 }}>
+                          {tx.title}
+                        </div>
+                        <div className="truncate" style={{ fontSize: '11px', fontWeight: 600, color: 'var(--neo-muted)' }}>
+                          {tx.method} • {tx.timeLabel}
+                        </div>
+                      </div>
+                    </div>
+                    <strong className="tabular-nums" style={{ fontSize: '12.5px', fontWeight: 900 }}>
+                      -{formatRp(tx.amount)}
+                    </strong>
+                  </div>
+                </React.Fragment>
+              ))}
+            </NeoCard>
+          )}
         </div>
 
         <div className="neo-foot-dock">

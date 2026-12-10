@@ -21,6 +21,14 @@ import gameLogo from '../../assets/logos/game.svg';
 import kampusLogo from '../../assets/logos/kampus.svg';
 import gramediaLogo from '../../assets/logos/gramedia.svg';
 import kopikenanganLogo from '../../assets/logos/kopikenangan.svg';
+import plnLogo from '../../assets/logos/pln.svg';
+import pdamLogo from '../../assets/logos/pdam.svg';
+import wifiLogo from '../../assets/logos/wifi.svg';
+import telkomselLogo from '../../assets/logos/telkomsel.svg';
+import indosatLogo from '../../assets/logos/indosat.svg';
+import xlLogo from '../../assets/logos/xl.svg';
+import triLogo from '../../assets/logos/tri.svg';
+import smartfrenLogo from '../../assets/logos/smartfren.svg';
 
 export type BrandLogoSize = 'sm' | 'md' | 'lg';
 
@@ -47,6 +55,14 @@ const BRAND_LOGO_MAP: Record<string, string> = {
   kampus: kampusLogo,
   gramedia: gramediaLogo,
   kopikenangan: kopikenanganLogo,
+  pln: plnLogo,
+  pdam: pdamLogo,
+  wifi: wifiLogo,
+  telkomsel: telkomselLogo,
+  indosat: indosatLogo,
+  xl: xlLogo,
+  tri: triLogo,
+  smartfren: smartfrenLogo,
 };
 
 export function resolveBrandKey(name: string): string | null {
@@ -72,6 +88,14 @@ export function resolveBrandKey(name: string): string | null {
   if (n.includes('game')) return 'game';
   if (n.includes('kopi kenangan')) return 'kopikenangan';
   if (n.includes('gramedia')) return 'gramedia';
+  if (n.includes('pln') || n.includes('listrik')) return 'pln';
+  if (n.includes('pdam') || n.includes('air')) return 'pdam';
+  if (n.includes('wifi') || n.includes('wi-fi') || n.includes('internet') || n.includes('indihome') || n.includes('biznet')) return 'wifi';
+  if (n.includes('telkomsel') || n.includes('simpati') || n.includes('by.u')) return 'telkomsel';
+  if (n.includes('indosat') || n.includes('im3')) return 'indosat';
+  if (/\bxl\b/.test(n) || n.includes('xl axiata')) return 'xl';
+  if (/\btri\b/.test(n) || n === '3') return 'tri';
+  if (n.includes('smartfren')) return 'smartfren';
   if (n.includes('kampus') || n.includes('sekolah') || n.includes('utbk')) return 'kampus';
   return null;
 }

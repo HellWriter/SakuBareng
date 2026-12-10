@@ -15,6 +15,7 @@ import {
   SavingsGoal,
   ScreenId,
   Transaction,
+  UserRole,
 } from '../types/sakubareng';
 import {
   INITIAL_CHILDREN,
@@ -53,6 +54,8 @@ interface AppContextValue {
   parentTopUps: ParentTopUpRecord[];
   paymentMethods: PaymentMethodItem[];
   lastAction: LastActionSummary | null;
+  serviceActorRole: UserRole;
+  openService: (target: 'S1' | 'S2' | 'S3' | 'S4' | 'S5', role: UserRole) => void;
   // Modal states
   pendingAuth: PendingAuthChallenge | null;
   cancelPendingAuth: () => void;
@@ -132,6 +135,41 @@ interface AppContextValue {
     key: 'remindReceipt' | 'remindLimitLow' | 'biometricEnabled'
   ) => void;
   markTxNormal: (txId: string) => void;
+  payBill: (
+    role: UserRole,
+    billerName: string,
+    customerId: string,
+    amount: number,
+    adminFee: number
+  ) => boolean;
+  buyPulsa: (
+    role: UserRole,
+    operatorName: string,
+    phoneNumber: string,
+    packageLabel: string,
+    price: number
+  ) => boolean;
+  createSplitBill: (
+    role: UserRole,
+    title: string,
+    totalAmount: number,
+    participants: { name: string; share: number; isSelf?: boolean }[]
+  ) => boolean;
+  sendGift: (
+    role: UserRole,
+    recipientLabel: string,
+    recipientChildId: ChildId | null,
+    amount: number,
+    cardTheme: string,
+    message: string
+  ) => boolean;
+  transferEwallet: (
+    role: UserRole,
+    provider: string,
+    phoneNumber: string,
+    recipientName: string,
+    amount: number
+  ) => boolean;
   resetDemo: () => void;
 }
 
@@ -209,6 +247,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [activeGoalId, setActiveGoalId] = useState<string>('g1');
   const [activeRequestId, setActiveRequestId] = useState<string>('req1');
   const [lastAction, setLastAction] = useState<LastActionSummary | null>(null);
+  const [serviceActorRole, setServiceActorRole] = useState<UserRole>('anak');
+
+  const openService = (target: 'S1' | 'S2' | 'S3' | 'S4' | 'S5', role: UserRole) => {
+    setServiceActorRole(role);
+    go(target);
+  };
 
   // Modals
   const [pendingAuth, setPendingAuth] = useState<PendingAuthChallenge | null>(null);
@@ -1166,6 +1210,413 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     go('B3');
   };
 
+  const validateActorSpend = (role: UserRole, amount: number, targetAnakId: ChildId): string | null => {
+    if (role === 'ortu') {
+      if (!Number.isFinite(amount) || amount < 1000) return 'Minimal transaksi Rp 1.000';
+      if (amount > family.parentBalance) {
+        return `Saldo Utama Anda tidak mencukupi (${formatRp(family.parentBalance)}). Silakan Top-Up terlebih dahulu.`;
+      }
+      return null;
+    }
+    return validateOutflow(amount, targetAnakId);
+  };
+
+  const commitActorOutflow = (
+    role: UserRole,
+    targetAnakId: ChildId,
+    totalDebit: number,
+    spendForLimit: number,
+    tx: Omit<Transaction, 'id' | 'dateIso' | 'dayGroup' | 'timeLabel'>
+  ) => {
+    if (role === 'ortu') {
+      setFamily((prev) => ({ ...prev, parentBalance: Math.max(0, prev.parentBalance - totalDebit) }));
+    } else {
+      setChildrenMap((prev) => {
+        const c = prev[targetAnakId];
+        const nextWeekly = [...c.weeklySpendingK];
+        nextWeekly[6] = nextWeekly[6] + Math.round(spendForLimit / 1000);
+        return {
+          ...prev,
+          [targetAnakId]: {
+            ...c,
+            saldo: Math.max(0, c.saldo - totalDebit),
+            spentToday: c.spentToday + spendForLimit,
+            spentMonth: c.spentMonth + spendForLimit,
+            weeklySpendingK: nextWeekly,
+          },
+        };
+      });
+    }
+    setTransactions((prev) => [
+      {
+        ...tx,
+        id: `tx-srv-${Date.now()}-${Math.floor(Math.random() * 100)}`,
+        actorRole: role,
+        timeLabel: 'Hari ini, baru saja',
+        dateIso: TODAY_ISO,
+        dayGroup: 'Hari ini',
+      },
+      ...prev,
+    ]);
+  };
+
+  const payBill = (
+    role: UserRole,
+    billerName: string,
+    customerId: string,
+    amount: number,
+    adminFee: number
+  ): boolean => {
+    const cleanId = customerId.replace(/\s+/g, '');
+    if (cleanId.length < 6) {
+      showToast('Masukkan nomor pelanggan minimal 6 digit.');
+      return false;
+    }
+    const totalDebit = amount + adminFee;
+    const targetAnakId = role === 'anak' ? activeAnakId : selectedChildId;
+    const err = validateActorSpend(role, totalDebit, targetAnakId);
+    if (err) {
+      showToast(err);
+      return false;
+    }
+    const receiptNo = `BL-${Math.floor(100000 + Math.random() * 899999)}`;
+    const isEdu = billerName.includes('Kampus');
+    const remainBal =
+      role === 'ortu'
+        ? family.parentBalance - totalDebit
+        : childrenMap[targetAnakId].saldo - totalDebit;
+
+    openAuthChallenge(role, `Tagihan ${billerName}`, totalDebit, () => {
+      commitActorOutflow(role, targetAnakId, totalDebit, amount, {
+        childId: targetAnakId,
+        title: billerName,
+        subtitle: `ID ${cleanId} • Tagihan rutin`,
+        amount: -totalDebit,
+        category: isEdu ? 'Pendidikan' : 'Lainnya',
+        method: 'Bayar Tagihan',
+        hasReceipt: true,
+        receiptNo,
+        merchantAddress: `${billerName} • ID ${cleanId}`,
+        receiptItems: [
+          { name: `Tagihan ${billerName}`, qty: 1, price: amount },
+          { name: 'Biaya Admin', qty: 1, price: adminFee },
+        ],
+      });
+      setLastAction({
+        title: 'Pembayaran Tagihan Berhasil',
+        subtitle: `Tagihan ${billerName} untuk ID ${cleanId} telah lunas dibayar.`,
+        rows: [
+          { label: 'Layanan Tagihan', value: billerName },
+          { label: 'ID Pelanggan', value: cleanId },
+          { label: 'Nominal Tagihan', value: formatRp(amount) },
+          { label: 'Biaya Admin', value: adminFee === 0 ? 'Gratis' : formatRp(adminFee) },
+          { label: 'Total Debet', value: formatRp(totalDebit) },
+          { label: role === 'ortu' ? 'Sisa Saldo Utama' : 'Sisa saldo kamu', value: formatRp(remainBal) },
+        ],
+        primaryBack: role === 'ortu' ? 'B1' : 'A1',
+        primaryLabel: role === 'ortu' ? 'Kembali ke Ringkasan' : 'Kembali ke Beranda',
+        secondaryGo:
+          role === 'anak'
+            ? { label: 'Lihat Riwayat', screen: 'A2' }
+            : { label: 'Bayar Layanan Lain', screen: 'S1' },
+      });
+      go(role === 'ortu' ? 'B7' : 'A6');
+    });
+    return true;
+  };
+
+  const buyPulsa = (
+    role: UserRole,
+    operatorName: string,
+    phoneNumber: string,
+    packageLabel: string,
+    price: number
+  ): boolean => {
+    const cleanPhone = phoneNumber.replace(/\D/g, '');
+    if (cleanPhone.length < 10) {
+      showToast('Masukkan nomor ponsel minimal 10 digit.');
+      return false;
+    }
+    const targetAnakId = role === 'anak' ? activeAnakId : selectedChildId;
+    const err = validateActorSpend(role, price, targetAnakId);
+    if (err) {
+      showToast(err);
+      return false;
+    }
+    const receiptNo = `PL-${Math.floor(100000 + Math.random() * 899999)}`;
+    const remainBal =
+      role === 'ortu'
+        ? family.parentBalance - price
+        : childrenMap[targetAnakId].saldo - price;
+
+    openAuthChallenge(role, `${operatorName} • ${packageLabel}`, price, () => {
+      commitActorOutflow(role, targetAnakId, price, price, {
+        childId: targetAnakId,
+        title: `${operatorName} • ${packageLabel}`,
+        subtitle: `Nomor ${cleanPhone}`,
+        amount: -price,
+        category: 'Lainnya',
+        method: 'Beli Pulsa',
+        hasReceipt: true,
+        receiptNo,
+        merchantAddress: `${operatorName} Prabayar`,
+        receiptItems: [{ name: `${operatorName} ${packageLabel} (${cleanPhone})`, qty: 1, price }],
+      });
+      setLastAction({
+        title: 'Pembelian Berhasil',
+        subtitle: `${packageLabel} ${operatorName} langsung aktif ke nomor ${cleanPhone}.`,
+        rows: [
+          { label: 'Operator', value: operatorName },
+          { label: 'Nomor Tujuan', value: cleanPhone },
+          { label: 'Produk', value: packageLabel },
+          { label: 'Harga', value: formatRp(price) },
+          { label: role === 'ortu' ? 'Sisa Saldo Utama' : 'Sisa saldo kamu', value: formatRp(remainBal) },
+        ],
+        primaryBack: role === 'ortu' ? 'B1' : 'A1',
+        primaryLabel: role === 'ortu' ? 'Kembali ke Ringkasan' : 'Kembali ke Beranda',
+        secondaryGo:
+          role === 'anak'
+            ? { label: 'Lihat Riwayat', screen: 'A2' }
+            : { label: 'Isi Pulsa Lagi', screen: 'S2' },
+      });
+      go(role === 'ortu' ? 'B7' : 'A6');
+    });
+    return true;
+  };
+
+  const createSplitBill = (
+    role: UserRole,
+    title: string,
+    totalAmount: number,
+    participants: { name: string; share: number; isSelf?: boolean }[]
+  ): boolean => {
+    if (title.trim().length < 2) {
+      showToast('Masukkan nama tagihan patungan minimal 2 karakter.');
+      return false;
+    }
+    if (participants.length < 2 || totalAmount < 2000) {
+      showToast('Pilih minimal 2 peserta patungan dengan total min. Rp 2.000.');
+      return false;
+    }
+    const shareSum = participants.reduce((acc, p) => acc + p.share, 0);
+    if (shareSum !== totalAmount) {
+      showToast(`Total pembagian (${formatRp(shareSum)}) harus sama dengan ${formatRp(totalAmount)}.`);
+      return false;
+    }
+    const selfItem = participants.find((p) => p.isSelf) || participants[0];
+    if (selfItem.share < 1000) {
+      showToast('Porsi pembayaran Anda minimal Rp 1.000.');
+      return false;
+    }
+    const targetAnakId = role === 'anak' ? activeAnakId : selectedChildId;
+    const err = validateActorSpend(role, selfItem.share, targetAnakId);
+    if (err) {
+      showToast(err);
+      return false;
+    }
+    const receiptNo = `SB-${Math.floor(100000 + Math.random() * 899999)}`;
+    const others = participants.filter((p) => p !== selfItem);
+    const remainBal =
+      role === 'ortu'
+        ? family.parentBalance - selfItem.share
+        : childrenMap[targetAnakId].saldo - selfItem.share;
+
+    openAuthChallenge(role, `Split Bill • ${title.trim()}`, selfItem.share, () => {
+      commitActorOutflow(role, targetAnakId, selfItem.share, selfItem.share, {
+        childId: targetAnakId,
+        title: `Split Bill • ${title.trim()}`,
+        subtitle: `${participants.length} peserta • Total ${formatRp(totalAmount)}`,
+        amount: -selfItem.share,
+        category: 'Makan & Minum',
+        method: 'Split Bill',
+        hasReceipt: true,
+        receiptNo,
+        merchantAddress: `Patungan ${participants.length} orang`,
+        receiptItems: participants.map((p) => ({
+          name: `${p.name}${p.isSelf ? ' (Lunas)' : ' (Ditagih)'}`,
+          qty: 1,
+          price: p.share,
+        })),
+      });
+      setLastAction({
+        title: 'Split Bill Terkirim',
+        subtitle: `Porsi ${formatRp(selfItem.share)} lunas dan pengingat patungan dikirim ke ${others.length} peserta lainnya.`,
+        rows: [
+          { label: 'Judul Patungan', value: title.trim() },
+          { label: 'Total Tagihan', value: formatRp(totalAmount) },
+          { label: 'Porsi Dibayar', value: formatRp(selfItem.share) },
+          { label: 'Peserta Lain', value: others.map((o) => `${o.name} (${formatRp(o.share)})`).join(', ') },
+          { label: role === 'ortu' ? 'Sisa Saldo Utama' : 'Sisa saldo kamu', value: formatRp(remainBal) },
+        ],
+        primaryBack: role === 'ortu' ? 'B1' : 'A1',
+        primaryLabel: role === 'ortu' ? 'Kembali ke Ringkasan' : 'Kembali ke Beranda',
+        secondaryGo:
+          role === 'anak'
+            ? { label: 'Lihat Riwayat', screen: 'A2' }
+            : { label: 'Buat Split Bill Lagi', screen: 'S3' },
+      });
+      go(role === 'ortu' ? 'B7' : 'A6');
+    });
+    return true;
+  };
+
+  const sendGift = (
+    role: UserRole,
+    recipientLabel: string,
+    recipientChildId: ChildId | null,
+    amount: number,
+    cardTheme: string,
+    message: string
+  ): boolean => {
+    if (amount < 5000) {
+      showToast('Minimal nominal hadiah Rp 5.000.');
+      return false;
+    }
+    const targetAnakId = role === 'anak' ? activeAnakId : selectedChildId;
+    const err = validateActorSpend(role, amount, targetAnakId);
+    if (err) {
+      showToast(err);
+      return false;
+    }
+    const senderName = role === 'ortu' ? family.parentName : childrenMap[activeAnakId].name;
+    const cleanMsg = message.trim() || 'Semoga hari ini menyenangkan!';
+    const receiptNo = `GF-${Math.floor(100000 + Math.random() * 899999)}`;
+    const remainBal =
+      role === 'ortu'
+        ? family.parentBalance - amount
+        : childrenMap[targetAnakId].saldo - amount;
+
+    openAuthChallenge(role, `Kirim Hadiah ke ${recipientLabel}`, amount, () => {
+      commitActorOutflow(role, targetAnakId, amount, amount, {
+        childId: targetAnakId,
+        title: `Hadiah ke ${recipientLabel}`,
+        subtitle: `${cardTheme} • "${cleanMsg}"`,
+        amount: -amount,
+        category: 'Transfer',
+        method: 'Gift Keluarga',
+        hasReceipt: true,
+        receiptNo,
+        merchantAddress: `Kartu Ucapan • ${cardTheme}`,
+        receiptItems: [{ name: `Hadiah ${cardTheme} ke ${recipientLabel}`, qty: 1, price: amount }],
+      });
+
+      if (recipientChildId && (role === 'ortu' || recipientChildId !== targetAnakId)) {
+        setChildrenMap((prev) => ({
+          ...prev,
+          [recipientChildId]: {
+            ...prev[recipientChildId],
+            saldo: prev[recipientChildId].saldo + amount,
+          },
+        }));
+        setTransactions((prev) => [
+          {
+            id: `tx-gift-in-${Date.now()}`,
+            childId: recipientChildId,
+            actorRole: 'anak',
+            title: `Hadiah dari ${senderName}`,
+            subtitle: `${cardTheme} • "${cleanMsg}"`,
+            amount,
+            category: 'Transfer',
+            timeLabel: 'Hari ini, baru saja',
+            dateIso: TODAY_ISO,
+            dayGroup: 'Hari ini',
+            method: 'Gift Keluarga',
+            hasReceipt: true,
+            receiptNo,
+          },
+          ...prev,
+        ]);
+      }
+
+      setLastAction({
+        title: 'Hadiah Berhasil Dikirim',
+        subtitle: `Hadiah spesial ${formatRp(amount)} beserta kartu "${cardTheme}" sudah dikirim ke ${recipientLabel}.`,
+        rows: [
+          { label: 'Penerima', value: recipientLabel },
+          { label: 'Tema Kartu', value: cardTheme },
+          { label: 'Ucapan', value: cleanMsg },
+          { label: 'Nominal Hadiah', value: formatRp(amount) },
+          { label: role === 'ortu' ? 'Sisa Saldo Utama' : 'Sisa saldo kamu', value: formatRp(remainBal) },
+        ],
+        primaryBack: role === 'ortu' ? 'B1' : 'A1',
+        primaryLabel: role === 'ortu' ? 'Kembali ke Ringkasan' : 'Kembali ke Beranda',
+        secondaryGo:
+          role === 'anak'
+            ? { label: 'Lihat Riwayat', screen: 'A2' }
+            : { label: 'Kirim Hadiah Lagi', screen: 'S4' },
+      });
+      go(role === 'ortu' ? 'B7' : 'A6');
+    });
+    return true;
+  };
+
+  const transferEwallet = (
+    role: UserRole,
+    provider: string,
+    phoneNumber: string,
+    recipientName: string,
+    amount: number
+  ): boolean => {
+    const EWALLET_FEE = 1000;
+    const cleanPhone = phoneNumber.replace(/\D/g, '');
+    if (cleanPhone.length < 10) {
+      showToast('Masukkan nomor HP akun e-wallet minimal 10 digit.');
+      return false;
+    }
+    const cleanName = recipientName.trim() || `Akun ${provider}`;
+    const totalDebit = amount + EWALLET_FEE;
+    const targetAnakId = role === 'anak' ? activeAnakId : selectedChildId;
+    const err = validateActorSpend(role, totalDebit, targetAnakId);
+    if (err) {
+      showToast(err);
+      return false;
+    }
+    const receiptNo = `EW-${Math.floor(100000 + Math.random() * 899999)}`;
+    const remainBal =
+      role === 'ortu'
+        ? family.parentBalance - totalDebit
+        : childrenMap[targetAnakId].saldo - totalDebit;
+
+    openAuthChallenge(role, `Transfer ${provider} • ${cleanName}`, totalDebit, () => {
+      commitActorOutflow(role, targetAnakId, totalDebit, amount, {
+        childId: targetAnakId,
+        title: `Transfer ${provider} • ${cleanName}`,
+        subtitle: `${provider} ${cleanPhone}`,
+        amount: -totalDebit,
+        category: 'Transfer',
+        method: 'Transfer E-Wallet',
+        hasReceipt: true,
+        receiptNo,
+        merchantAddress: `${provider} • ${cleanPhone}`,
+        receiptItems: [
+          { name: `Top-Up ${provider} (${cleanName})`, qty: 1, price: amount },
+          { name: 'Biaya Admin', qty: 1, price: EWALLET_FEE },
+        ],
+      });
+      setLastAction({
+        title: 'Transfer E-Wallet Berhasil',
+        subtitle: `Saldo ${formatRp(amount)} telah masuk ke akun ${provider} atas nama ${cleanName}.`,
+        rows: [
+          { label: 'E-Wallet', value: provider },
+          { label: 'Nomor Tujuan', value: cleanPhone },
+          { label: 'Nama Penerima', value: cleanName },
+          { label: 'Nominal', value: formatRp(amount) },
+          { label: 'Biaya Admin', value: formatRp(EWALLET_FEE) },
+          { label: 'Total Debet', value: formatRp(totalDebit) },
+          { label: role === 'ortu' ? 'Sisa Saldo Utama' : 'Sisa saldo kamu', value: formatRp(remainBal) },
+        ],
+        primaryBack: role === 'ortu' ? 'B1' : 'A1',
+        primaryLabel: role === 'ortu' ? 'Kembali ke Ringkasan' : 'Kembali ke Beranda',
+        secondaryGo:
+          role === 'anak'
+            ? { label: 'Lihat Riwayat', screen: 'A2' }
+            : { label: 'Transfer E-Wallet Lagi', screen: 'S5' },
+      });
+      go(role === 'ortu' ? 'B7' : 'A6');
+    });
+    return true;
+  };
+
   const resetDemo = () => {
     try {
       window.localStorage.removeItem(BIOMETRIC_STORAGE_KEY);
@@ -1212,6 +1663,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setActiveGoalId,
       activeRequestId,
       setActiveRequestId,
+      serviceActorRole,
+      openService,
       transactions,
       goals,
       requests,
@@ -1250,6 +1703,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       updateLimits,
       toggleAnakSetting,
       markTxNormal,
+      payBill,
+      buyPulsa,
+      createSplitBill,
+      sendGift,
+      transferEwallet,
       resetDemo,
     }),
     [
@@ -1262,6 +1720,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       activeTxId,
       activeGoalId,
       activeRequestId,
+      serviceActorRole,
       transactions,
       goals,
       requests,

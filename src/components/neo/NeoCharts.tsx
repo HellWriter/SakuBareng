@@ -50,7 +50,9 @@ export function filterOutflowsByRange(
   customStart: string,
   customEnd: string
 ): Transaction[] {
-  const outflows = transactions.filter((t) => t.childId === childId && t.amount < 0);
+  const outflows = transactions.filter(
+    (t) => t.childId === childId && (t.actorRole ?? 'anak') === 'anak' && t.amount < 0
+  );
   return outflows.filter((t) => {
     const d = t.dateIso || TODAY_ISO;
     if (preset === '1D') return d === TODAY_ISO;

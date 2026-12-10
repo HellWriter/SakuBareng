@@ -1,7 +1,8 @@
 export type ScreenId =
   | 'C1' | 'C2' | 'C3' | 'C4' | 'C5' | 'C6' | 'C7' | 'C8'
   | 'A1' | 'A2' | 'A3' | 'A4' | 'A5' | 'A6' | 'A7' | 'A8' | 'A9' | 'A10' | 'A11' | 'A12' | 'A13' | 'A14' | 'A15'
-  | 'B1' | 'B2' | 'B3' | 'B4' | 'B5' | 'B6' | 'B7' | 'B8' | 'B9' | 'B10' | 'B11' | 'B12';
+  | 'B1' | 'B2' | 'B3' | 'B4' | 'B5' | 'B6' | 'B7' | 'B8' | 'B9' | 'B10' | 'B11' | 'B12'
+  | 'S1' | 'S2' | 'S3' | 'S4' | 'S5';
 
 export type UserRole = 'anak' | 'ortu';
 export type ChildId = 'raka' | 'nayla';
@@ -21,6 +22,7 @@ export interface ReceiptItem {
 export interface Transaction {
   id: string;
   childId: ChildId;
+  actorRole?: UserRole;
   title: string;
   subtitle: string;
   amount: number; // negative for outflow, positive for inflow
@@ -35,7 +37,12 @@ export interface Transaction {
     | 'Transfer Keluarga'
     | 'Transfer Bank'
     | 'Uang Saku Otomatis'
-    | 'Persetujuan Orang Tua';
+    | 'Persetujuan Orang Tua'
+    | 'Bayar Tagihan'
+    | 'Beli Pulsa'
+    | 'Split Bill'
+    | 'Gift Keluarga'
+    | 'Transfer E-Wallet';
   hasReceipt: boolean;
   receiptNo?: string;
   merchantAddress?: string;

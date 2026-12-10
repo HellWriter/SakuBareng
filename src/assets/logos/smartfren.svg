@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <rect x="4" y="8" width="56" height="48" rx="12" fill="#E11D48"/>
+  <path d="M18 32C18 24.3 24.3 18 32 18C39.7 18 46 24.3 46 32" stroke="#FFFFFF" stroke-width="4.5" stroke-linecap="round"/>
+  <text x="32" y="45" text-anchor="middle" fill="#FFFFFF" font-family="Arial,Helvetica,sans-serif" font-weight="900" font-size="16">SF</text>
+</svg>

@@ -8,6 +8,7 @@ import {
   ChevronRight,
   Clock,
   CreditCard,
+  Gift,
   LogOut,
   Plus,
   PlusCircle,
@@ -15,8 +16,11 @@ import {
   Receipt,
   RefreshCw,
   Send,
+  Smartphone,
   Store,
   Upload,
+  Users,
+  Wallet,
 } from 'lucide-react';
 import {
   BrandLogo,
@@ -103,10 +107,13 @@ export const AnakScreens: React.FC = () => {
     createGoal,
     submitMoneyRequest,
     toggleAnakSetting,
+    openService,
   } = useApp();
 
   const child = childrenMap[activeAnakId];
-  const childTxs = transactions.filter((t) => t.childId === activeAnakId);
+  const childTxs = transactions.filter(
+    (t) => t.childId === activeAnakId && (t.actorRole ?? 'anak') === 'anak'
+  );
   const childGoals = goals.filter((g) => g.childId === activeAnakId);
   const childReqs = requests.filter((r) => r.childId === activeAnakId);
   const missingReceiptTxs = childTxs.filter((t) => t.amount < 0 && !t.hasReceipt);
@@ -332,6 +339,45 @@ export const AnakScreens: React.FC = () => {
               </button>
             ))}
           </div>
+
+          {/* 5 New Transaction Services */}
+          <NeoCard variant="surface" padding="12px" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <strong style={{ fontSize: '13px', fontWeight: 900 }}>Layanan Transaksi</strong>
+              <NeoBadge color="mint">5 Fitur</NeoBadge>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '6px' }}>
+              {[
+                { id: 'S1' as const, label: 'Tagihan', bg: 'var(--neo-yellow)', icon: <Receipt size={16} strokeWidth={2.5} /> },
+                { id: 'S2' as const, label: 'Pulsa', bg: 'var(--neo-mint)', icon: <Smartphone size={16} strokeWidth={2.5} /> },
+                { id: 'S5' as const, label: 'E-Wallet', bg: 'var(--neo-lime)', icon: <Wallet size={16} strokeWidth={2.5} /> },
+                { id: 'S3' as const, label: 'Patungan', bg: 'var(--neo-violet)', icon: <Users size={16} strokeWidth={2.5} /> },
+                { id: 'S4' as const, label: 'Hadiah', bg: 'var(--neo-magenta)', icon: <Gift size={16} strokeWidth={2.5} /> },
+              ].map((srv) => (
+                <button
+                  key={srv.id}
+                  type="button"
+                  onClick={() => openService(srv.id, 'anak')}
+                  className="neo-pressable"
+                  style={{
+                    minHeight: '56px',
+                    padding: '6px 2px',
+                    borderRadius: '12px',
+                    border: '2px solid #000000',
+                    background: srv.bg,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '4px',
+                  }}
+                >
+                  {srv.icon}
+                  <span style={{ fontSize: '11px', fontWeight: 800, whiteSpace: 'nowrap' }}>{srv.label}</span>
+                </button>
+              ))}
+            </div>
+          </NeoCard>
 
           {/* Compact 7-Day Spending Chart Card */}
           <NeoSpendingChartCard
