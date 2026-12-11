@@ -27,6 +27,7 @@ import {
   INITIAL_TRANSACTIONS,
   TODAY_ISO,
   formatRp,
+  generateFamilyCode,
 } from './mockData';
 
 interface AppContextValue {
@@ -292,7 +293,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const updateFamily = (patch: Partial<FamilySettings>) => {
-    setFamily((prev) => ({ ...prev, ...patch }));
+    setFamily((prev) => {
+      const next: FamilySettings = { ...prev, ...patch };
+      if (typeof patch.parentName === 'string' && patch.familyCode === undefined) {
+        next.familyCode = generateFamilyCode(patch.parentName);
+      }
+      return next;
+    });
     if (typeof patch.biometricApproval === 'boolean') {
       saveBiometricPrefs({ ortu: patch.biometricApproval });
       showToast(

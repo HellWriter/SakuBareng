@@ -521,6 +521,18 @@ export const INITIAL_REQUESTS: MoneyRequest[] = [
   },
 ];
 
+export function generateFamilyCode(parentName: string): string {
+  const tokens = parentName
+    .trim()
+    .replace(/[^a-zA-Z0-9\s]/g, ' ')
+    .split(/\s+/)
+    .filter(Boolean);
+  const honorifics = new Set(['ibu', 'bu', 'bapak', 'pak', 'mama', 'papa', 'ayah', 'bunda', 'wali']);
+  const meaningful = tokens.filter((t) => !honorifics.has(t.toLowerCase()));
+  const base = (meaningful[0] || tokens[0] || 'SARI').toUpperCase().slice(0, 12);
+  return `${base}-2026`;
+}
+
 export function formatRp(n: number): string {
   const abs = Math.abs(Math.round(n));
   return 'Rp ' + abs.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');

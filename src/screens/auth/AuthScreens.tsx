@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -73,6 +73,10 @@ export const AuthScreens: React.FC = () => {
   const [childPass, setChildPass] = useState('rahasia123');
   const [joinCode, setJoinCode] = useState(family.familyCode);
   const [joinErr, setJoinErr] = useState<string | null>(null);
+
+  useEffect(() => {
+    setJoinCode(family.familyCode);
+  }, [family.familyCode]);
 
   const raka = childrenMap.raka;
 
@@ -297,6 +301,7 @@ export const AuthScreens: React.FC = () => {
       setParentErr(null);
       updateFamily({
         parentName: parentFullName.trim(),
+        parentEmail: parentEmail.trim(),
         familyName: familyNameInput.trim(),
       });
       go('C5');
