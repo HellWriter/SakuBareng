@@ -123,9 +123,10 @@ const SIZE_CONFIG: Record<
 interface BrandLogoProps {
   name: string;
   size?: BrandLogoSize;
+  forceFallback?: boolean;
 }
 
-export const BrandLogo: React.FC<BrandLogoProps> = ({ name, size = 'md' }) => {
+export const BrandLogo: React.FC<BrandLogoProps> = ({ name, size = 'md', forceFallback = false }) => {
   const [imgFailed, setImgFailed] = useState(false);
 
   useEffect(() => {
@@ -153,7 +154,7 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({ name, size = 'md' }) => {
         flexShrink: 0,
       }}
     >
-      {src && !imgFailed ? (
+      {src && !imgFailed && !forceFallback ? (
         <img
           src={src}
           alt={`Logo ${name}`}
