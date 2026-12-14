@@ -10,3 +10,4 @@ export * from './NeoCharts';
 export * from './NeoChildSwitcher';
 export * from './BrandLogo';
 export * from './ProfileSubViews';
+export * from './AuthVerificationModal';

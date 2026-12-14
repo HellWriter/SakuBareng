@@ -223,9 +223,23 @@ function saveBiometricPrefs(patch: Partial<BiometricPrefs>) {
 
 const AppContext = createContext<AppContextValue | null>(null);
 
-export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [screen, setScreen] = useState<ScreenId>('C1');
-  const [history, setHistory] = useState<ScreenId[]>(['C1']);
+export interface AppProviderProps {
+  children: React.ReactNode;
+  initialScreen?: ScreenId;
+  initialQrisTab?: 'scan' | 'tampil';
+  initialServiceActorRole?: UserRole;
+  initialPendingAuth?: PendingAuthChallenge | null;
+}
+
+export const AppProvider: React.FC<AppProviderProps> = ({
+  children,
+  initialScreen = 'C1',
+  initialQrisTab = 'scan',
+  initialServiceActorRole = 'anak',
+  initialPendingAuth = null,
+}) => {
+  const [screen, setScreen] = useState<ScreenId>(initialScreen);
+  const [history, setHistory] = useState<ScreenId[]>([initialScreen]);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<number | null>(null);
 
@@ -258,7 +272,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [activeGoalId, setActiveGoalId] = useState<string>('g1');
   const [activeRequestId, setActiveRequestId] = useState<string>('req1');
   const [lastAction, setLastAction] = useState<LastActionSummary | null>(null);
-  const [serviceActorRole, setServiceActorRole] = useState<UserRole>('anak');
+  const [serviceActorRole, setServiceActorRole] = useState<UserRole>(initialServiceActorRole);
 
   const openService = (target: 'S1' | 'S2' | 'S3' | 'S4' | 'S5', role: UserRole) => {
     setServiceActorRole(role);
@@ -266,11 +280,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   // Modals
-  const [pendingAuth, setPendingAuth] = useState<PendingAuthChallenge | null>(null);
+  const [pendingAuth, setPendingAuth] = useState<PendingAuthChallenge | null>(initialPendingAuth);
   const pendingAuthCallbackRef = useRef<(() => void) | null>(null);
   const [receiptModalTxId, setReceiptModalTxId] = useState<string | null>(null);
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState<boolean>(false);
-  const [qrisTab, setQrisTab] = useState<'scan' | 'tampil'>('scan');
+  const [qrisTab, setQrisTab] = useState<'scan' | 'tampil'>(initialQrisTab);
 
   const showToast = (msg: string) => {
     setToast(msg);

@@ -517,3 +517,48 @@ textarea:focus-visible {
     scroll-behavior: auto !important;
   }
 }
+
+/* Figma DOM-to-Design Showcase Route (/figma-export) */
+.figma-export-root {
+  min-height: 100vh;
+  background-color: #EFEFEF;
+  background-image: radial-gradient(#000000 1.2px, transparent 1.2px);
+  background-size: 24px 24px;
+  padding: 48px;
+  color: var(--neo-ink);
+}
+
+.figma-export-root *,
+.figma-export-root *::before,
+.figma-export-root *::after {
+  animation: none !important;
+  transition: none !important;
+}
+
+.figma-export-root .neo-pressable:hover:not(:disabled),
+.figma-export-root .neo-pressable:active:not(:disabled) {
+  transform: none !important;
+}
+
+.figma-export-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 80px;
+  align-items: flex-start;
+}
+
+.figma-export-frame-slot {
+  width: 390px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.figma-export-frame-slot .neo-phone-shell {
+  width: 390px;
+  height: 844px;
+  max-height: 844px;
+  border-radius: 40px;
+  border: 3px solid #000000;
+}

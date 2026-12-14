@@ -73,7 +73,15 @@ const TOPUP_METHODS: {
   { id: 'dana', category: 'E-Wallet', label: 'DANA', sub: 'Verifikasi instan • Biaya Rp 1.500', fee: 1500, codePrefix: 'DN-SB-', accent: 'var(--neo-yellow)' },
 ];
 
-export const OrtuScreens: React.FC = () => {
+export interface OrtuScreensProps {
+  initialProfileView?: 'main' | 'edit' | 'pin';
+  initialTopUpStage?: 'form' | 'verify' | 'success';
+}
+
+export const OrtuScreens: React.FC<OrtuScreensProps> = ({
+  initialProfileView = 'main',
+  initialTopUpStage = 'form',
+}) => {
   const {
     screen,
     go,
@@ -107,7 +115,7 @@ export const OrtuScreens: React.FC = () => {
     openService,
   } = useApp();
 
-  const [profileView, setProfileView] = useState<'main' | 'edit' | 'pin'>('main');
+  const [profileView, setProfileView] = useState<'main' | 'edit' | 'pin'>(initialProfileView);
 
   const child = childrenMap[selectedChildId];
   const childTxs = transactions.filter(
@@ -131,7 +139,7 @@ export const OrtuScreens: React.FC = () => {
   const [topUpAmount, setTopUpAmount] = useState(500_000);
   const [topUpCategory, setTopUpCategory] = useState<ParentTopUpCategory>('Transfer Bank / VA');
   const [topUpMethodId, setTopUpMethodId] = useState('bca-va');
-  const [topUpStage, setTopUpStage] = useState<'form' | 'verify' | 'success'>('form');
+  const [topUpStage, setTopUpStage] = useState<'form' | 'verify' | 'success'>(initialTopUpStage);
   const [topUpCode, setTopUpCode] = useState('8801081234567890');
   const [isVerifyingTopUp, setIsVerifyingTopUp] = useState(false);
 

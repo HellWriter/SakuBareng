@@ -80,7 +80,15 @@ const CPM_QR_MATRIX = [
 
 const BARCODE_WIDTHS = [3, 1, 2, 1, 4, 2, 1, 3, 1, 2, 3, 1, 1, 2, 4, 1, 2, 1, 3, 2, 1, 2, 3, 1, 4, 1, 2, 2, 1, 3, 1, 2, 1, 3];
 
-export const AnakScreens: React.FC = () => {
+export interface AnakScreensProps {
+  initialProfileView?: 'main' | 'edit' | 'pin';
+  initialTfMode?: 'keluarga' | 'bank';
+}
+
+export const AnakScreens: React.FC<AnakScreensProps> = ({
+  initialProfileView = 'main',
+  initialTfMode = 'keluarga',
+}) => {
   const {
     screen,
     go,
@@ -116,7 +124,7 @@ export const AnakScreens: React.FC = () => {
     openService,
   } = useApp();
 
-  const [profileView, setProfileView] = useState<'main' | 'edit' | 'pin'>('main');
+  const [profileView, setProfileView] = useState<'main' | 'edit' | 'pin'>(initialProfileView);
 
   const child = childrenMap[activeAnakId];
   const childTxs = transactions.filter(
@@ -144,7 +152,7 @@ export const AnakScreens: React.FC = () => {
   const [vaStage, setVaStage] = useState<'input' | 'confirm'>('input');
 
   const [tfRecipient, setTfRecipient] = useState<'ortu' | 'adik'>('adik');
-  const [tfMode, setTfMode] = useState<'keluarga' | 'bank'>('keluarga');
+  const [tfMode, setTfMode] = useState<'keluarga' | 'bank'>(initialTfMode);
   const [bankName, setBankName] = useState('BCA');
   const [bankAccNo, setBankAccNo] = useState('5270812345');
   const [bankRecipient, setBankRecipient] = useState('Budi Santoso');
