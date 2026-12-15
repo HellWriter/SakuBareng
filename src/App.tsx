@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { AuthVerificationModal, NeoBadge, NeoButton, NeoSplitBadge } from './components/neo';
 import { FigmaExportShowcase } from './pages/FigmaExportShowcase';
+import { WireframeShowcase } from './pages/WireframeShowcase';
 import { AuthScreens } from './screens/auth/AuthScreens';
 import { AnakScreens } from './screens/anak/AnakScreens';
 import { OrtuScreens } from './screens/ortu/OrtuScreens';
@@ -493,12 +494,17 @@ const PrototypeShell: React.FC = () => {
 };
 
 export function App() {
-  const isFigmaExport =
-    typeof window !== 'undefined' &&
-    window.location.pathname.replace(/\/+$/, '') === '/figma-export';
+  const normalizedPath =
+    typeof window !== 'undefined'
+      ? window.location.pathname.replace(/\/+$/, '')
+      : '';
 
-  if (isFigmaExport) {
+  if (normalizedPath === '/figma-export') {
     return <FigmaExportShowcase />;
+  }
+
+  if (normalizedPath === '/wireframe') {
+    return <WireframeShowcase />;
   }
 
   return (
