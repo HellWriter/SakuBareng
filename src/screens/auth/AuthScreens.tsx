@@ -83,7 +83,7 @@ export const AuthScreens: React.FC = () => {
   if (screen === 'C1') {
     return (
       <div
-        className="neo-screen"
+        className="neo-screen neo-splash-safe"
         style={{
           background: 'var(--neo-mint)',
           justifyContent: 'space-between',

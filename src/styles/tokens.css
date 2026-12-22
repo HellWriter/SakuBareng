@@ -57,9 +57,12 @@ body {
 
 button,
 input,
+select,
 textarea {
   font-family: inherit;
   color: inherit;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
 }
 
 button {
@@ -158,6 +161,7 @@ textarea:focus-visible {
   flex-direction: column;
   align-items: center;
   gap: 12px;
+  width: 100%;
 }
 
 .neo-phone-shell {
@@ -173,25 +177,62 @@ textarea:focus-visible {
   flex-direction: column;
 }
 
-/* Full Dynamic Viewport & Safe Area on Real Mobile Screens */
-@media (max-width: 480px) {
+/* Responsive main app shell (leaves /figma-export 390x844 frames untouched) */
+.neo-app-shell {
+  width: 100%;
+  max-width: 448px;
+  margin: 0 auto;
+  min-height: min(844px, calc(100dvh - 56px));
+  height: min(844px, calc(100dvh - 56px));
+}
+
+/* Full Dynamic Viewport & Native Safe Area on Mobile / Capacitor Android */
+@media (max-width: 860px) {
   body {
     background-image: none;
     background-color: var(--neo-canvas);
   }
   .neo-stage {
     padding: 0;
-    gap: 16px;
+    gap: 0;
   }
-  .neo-phone-shell {
+  .neo-phone-wrap {
     width: 100%;
+    gap: 0;
+  }
+  .neo-phone-badge-bar {
+    display: none !important;
+  }
+  .neo-app-shell {
+    width: 100%;
+    max-width: 448px;
+    margin: 0 auto;
+    min-height: 100dvh;
     height: 100dvh;
-    max-height: 100dvh;
+    max-height: none;
     border-radius: 0;
     border: 0;
   }
+  .neo-app-shell .neo-statusbar {
+    display: none;
+  }
+  .neo-app-shell .neo-topbar,
+  .neo-app-shell .neo-header {
+    padding-top: calc(10px + env(safe-area-inset-top, 0px));
+  }
+  .neo-app-shell .neo-splash-safe {
+    padding-top: calc(20px + env(safe-area-inset-top, 0px)) !important;
+    padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  .neo-app-shell .neo-toast {
+    top: calc(12px + env(safe-area-inset-top, 0px));
+  }
+  .neo-app-shell .neo-modal-backdrop {
+    padding-top: calc(16px + env(safe-area-inset-top, 0px));
+    padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  }
   .neo-sidebar {
-    margin: 0 12px 24px;
+    margin: 12px 12px 24px;
   }
 }
 

@@ -24,6 +24,7 @@ export const NeoHeader: React.FC<NeoHeaderProps> = ({
 
   return (
     <header
+      className="neo-header"
       style={{
         display: 'flex',
         alignItems: 'center',

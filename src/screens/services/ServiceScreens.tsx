@@ -619,13 +619,13 @@ export const ServiceScreens: React.FC = () => {
                         }}
                         className="tabular-nums"
                         style={{
-                          width: '104px',
-                          height: '38px',
+                          width: '118px',
+                          height: '44px',
                           padding: '0 8px',
                           borderRadius: '8px',
                           border: '2px solid #000',
                           background: '#FFF',
-                          fontSize: '12.5px',
+                          fontSize: '16px',
                           fontWeight: 800,
                           textAlign: 'right',
                         }}

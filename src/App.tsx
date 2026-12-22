@@ -334,12 +334,12 @@ const PrototypeShell: React.FC = () => {
 
       {/* Production Mobile Viewport */}
       <main className="neo-phone-wrap">
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', justifyContent: 'center' }}>
+        <div className="neo-phone-badge-bar" style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', justifyContent: 'center' }}>
           <NeoBadge color="black">{currentMeta.id}</NeoBadge>
           <NeoBadge color="white">{currentMeta.name}</NeoBadge>
         </div>
 
-        <div className="neo-phone-shell">
+        <div className="neo-phone-shell neo-app-shell">
           <div className="neo-statusbar" style={{ background: statusBg }}>
             <span>9:41</span>
             <span>5G • 100%</span>

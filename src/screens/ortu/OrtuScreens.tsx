@@ -1894,8 +1894,8 @@ export const OrtuScreens: React.FC<OrtuScreensProps> = ({
                 setPieCatFilter(null);
               }}
             />
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
-              <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '11.5px', fontWeight: 700 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '8px' }}>
+              <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '11.5px', fontWeight: 700, minWidth: 0 }}>
                 <span>Dari tanggal</span>
                 <input
                   type="date"
@@ -1908,16 +1908,18 @@ export const OrtuScreens: React.FC<OrtuScreensProps> = ({
                   }}
                   style={{
                     height: '44px',
+                    width: '100%',
+                    minWidth: 0,
                     padding: '0 8px',
                     borderRadius: '10px',
                     border: '2px solid #000',
                     background: 'var(--neo-canvas)',
-                    fontSize: '12px',
+                    fontSize: '16px',
                     fontWeight: 700,
                   }}
                 />
               </label>
-              <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '11.5px', fontWeight: 700 }}>
+              <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '11.5px', fontWeight: 700, minWidth: 0 }}>
                 <span>Sampai tanggal</span>
                 <input
                   type="date"
@@ -1930,11 +1932,13 @@ export const OrtuScreens: React.FC<OrtuScreensProps> = ({
                   }}
                   style={{
                     height: '44px',
+                    width: '100%',
+                    minWidth: 0,
                     padding: '0 8px',
                     borderRadius: '10px',
                     border: '2px solid #000',
                     background: 'var(--neo-canvas)',
-                    fontSize: '12px',
+                    fontSize: '16px',
                     fontWeight: 700,
                   }}
                 />

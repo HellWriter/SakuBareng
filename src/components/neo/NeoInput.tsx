@@ -54,7 +54,7 @@ export const NeoInput: React.FC<NeoInputProps> = ({
           borderRadius: 'var(--r-input)',
           border: 'var(--border-card)',
           background: 'var(--neo-surface)',
-          fontSize: '14px',
+          fontSize: '16px',
           fontWeight: 700,
           ...style,
         }}
@@ -98,7 +98,7 @@ export function NeoSelect<T extends string>({
           value={value}
           onChange={(e) => onChange(e.target.value as T)}
           style={{
-            height: '44px',
+            height: '46px',
             width: '100%',
             padding: '0 38px 0 12px',
             borderRadius: 'var(--r-input)',
@@ -106,7 +106,7 @@ export function NeoSelect<T extends string>({
             background: 'var(--neo-surface)',
             color: 'var(--neo-ink)',
             fontFamily: 'inherit',
-            fontSize: '13px',
+            fontSize: '16px',
             fontWeight: 800,
             appearance: 'none',
             WebkitAppearance: 'none',
@@ -231,7 +231,7 @@ export const NeoTextarea: React.FC<NeoTextareaProps> = ({ label, style, ...rest 
           borderRadius: 'var(--r-input)',
           border: 'var(--border-card)',
           background: 'var(--neo-surface)',
-          fontSize: '13.5px',
+          fontSize: '16px',
           fontWeight: 600,
           lineHeight: 1.4,
           resize: 'vertical',

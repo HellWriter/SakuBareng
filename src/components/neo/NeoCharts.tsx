@@ -249,7 +249,7 @@ export const NeoSpendingChartCard: React.FC<NeoSpendingChartCardProps> = ({
         className="neo-pressable neo-hit-44"
         style={{
           width: '100%',
-          minHeight: '38px',
+          minHeight: '44px',
           padding: '6px 10px',
           borderRadius: '10px',
           border: '2px solid #000000',
