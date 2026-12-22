@@ -13,6 +13,7 @@ import { AnakScreens } from './screens/anak/AnakScreens';
 import { OrtuScreens } from './screens/ortu/OrtuScreens';
 import { ServiceScreens } from './screens/services/ServiceScreens';
 import { AppProvider, useApp } from './state/AppContext';
+import { initNativeChrome, registerHardwareBackHandler } from './native/initNative';
 import { formatRp } from './state/mockData';
 import { ChildId, ScreenId } from './types/sakubareng';
 
@@ -91,7 +92,9 @@ const PrototypeShell: React.FC = () => {
   const {
     screen,
     go,
+    handleHardwareBack,
     toast,
+    showToast,
     resetDemo,
     family,
     childrenMap,
@@ -116,6 +119,18 @@ const PrototypeShell: React.FC = () => {
   const [pinInput, setPinInput] = useState('');
   const [pinError, setPinError] = useState<string | null>(null);
   const bioTimerRef = useRef<number | null>(null);
+  const backRef = useRef(handleHardwareBack);
+  const toastRef = useRef(showToast);
+  backRef.current = handleHardwareBack;
+  toastRef.current = showToast;
+
+  useEffect(() => {
+    void initNativeChrome();
+    return registerHardwareBackHandler(
+      () => backRef.current(),
+      (msg) => toastRef.current(msg)
+    );
+  }, []);
 
   useEffect(() => {
     if (bioTimerRef.current) {

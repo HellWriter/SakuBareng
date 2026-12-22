@@ -34,6 +34,7 @@ interface AppContextValue {
   screen: ScreenId;
   go: (next: ScreenId) => void;
   back: () => void;
+  handleHardwareBack: () => boolean;
   toast: string | null;
   showToast: (msg: string) => void;
   family: FamilySettings;
@@ -221,6 +222,8 @@ function saveBiometricPrefs(patch: Partial<BiometricPrefs>) {
   }
 }
 
+const ROOT_SCREENS = new Set<ScreenId>(['C1', 'A1', 'B1']);
+
 const AppContext = createContext<AppContextValue | null>(null);
 
 export interface AppProviderProps {
@@ -358,6 +361,42 @@ export const AppProvider: React.FC<AppProviderProps> = ({
   const cancelPendingAuth = () => {
     pendingAuthCallbackRef.current = null;
     setPendingAuth(null);
+  };
+
+  const navStateRef = useRef({
+    screen,
+    history,
+    pendingAuth,
+    receiptModalTxId,
+    logoutConfirmOpen,
+  });
+  navStateRef.current = {
+    screen,
+    history,
+    pendingAuth,
+    receiptModalTxId,
+    logoutConfirmOpen,
+  };
+
+  const handleHardwareBack = (): boolean => {
+    const cur = navStateRef.current;
+    if (cur.pendingAuth) {
+      cancelPendingAuth();
+      return true;
+    }
+    if (cur.receiptModalTxId) {
+      setReceiptModalTxId(null);
+      return true;
+    }
+    if (cur.logoutConfirmOpen) {
+      setLogoutConfirmOpen(false);
+      return true;
+    }
+    if (!ROOT_SCREENS.has(cur.screen) && cur.history.length > 1) {
+      back();
+      return true;
+    }
+    return false;
   };
 
   const completeBiometricAuth = () => {
@@ -1725,6 +1764,7 @@ export const AppProvider: React.FC<AppProviderProps> = ({
       screen,
       go,
       back,
+      handleHardwareBack,
       toast,
       showToast,
       family,
@@ -1791,6 +1831,7 @@ export const AppProvider: React.FC<AppProviderProps> = ({
     }),
     [
       screen,
+      history,
       toast,
       family,
       childrenMap,
